@@ -31,19 +31,37 @@ let readOnlyConnection: Connection | null = null;
  * fallback. Helius can reject a call (domain allowlist, credits, outage) and
  * a rejected browser fetch surfaces as a bare "Failed to fetch" that blanked
  * the whole market list — retrying the same RPC body against the public
- * endpoint keeps the list alive instead. Only the transport changes; the
- * endpoint never leaves devnet. */
-async function rpcFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
-  if (RPC_URL === PUBLIC_RPC_URL) return fetch(input, init);
+ * endpoint keeps the list alive instead. Each attempt is also time-boxed: a
+ * hung call (the ~8 MB market list on a slow mobile connection) must fail
+ * fast and fall over instead of spinning on skeletons forever. Only the
+ * transport changes; the endpoint never leaves devnet. */
+const RPC_TIMEOUT_MS = 15_000;
+
+async function fetchWithTimeout(
+  url: string | URL | Request,
+  init: RequestInit | undefined,
+  ms: number,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    const res = await fetch(input, init);
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function rpcFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  if (RPC_URL === PUBLIC_RPC_URL) return fetchWithTimeout(input, init, RPC_TIMEOUT_MS);
+  try {
+    const res = await fetchWithTimeout(input, init, RPC_TIMEOUT_MS);
     if (res.ok) return res;
     // Helius answered with an error status (403/429/5xx) — try public RPC.
-    return await fetch(PUBLIC_RPC_URL, init);
+    return await fetchWithTimeout(PUBLIC_RPC_URL, init, RPC_TIMEOUT_MS);
   } catch {
-    // Network/CORS failure on the primary — try public RPC; if that throws
-    // too, the failure surfaces to the caller exactly as before.
-    return await fetch(PUBLIC_RPC_URL, init);
+    // Network/CORS failure or timeout on the primary — try public RPC; if
+    // that throws too, the failure surfaces to the caller exactly as before.
+    return await fetchWithTimeout(PUBLIC_RPC_URL, init, RPC_TIMEOUT_MS);
   }
 }
 

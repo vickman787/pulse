@@ -18,8 +18,13 @@ export default function HomePage() {
   const marketsRef = useRef<MarketView[] | null>(null);
   const retriesRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Never stack polls on top of each other: a slow 8 MB fetch plus the next
+  // 20s tick would fire two giant downloads at once.
+  const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     try {
       const rows = await fetchAllMarkets();
       marketsRef.current = rows;
@@ -33,6 +38,8 @@ export default function HomePage() {
         retriesRef.current += 1;
         retryTimerRef.current = setTimeout(() => void load(), 3000);
       }
+    } finally {
+      loadingRef.current = false;
     }
   }, []);
 
