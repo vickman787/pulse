@@ -135,6 +135,41 @@ node scripts/seed-markets.cjs
 7. Confirm the verifier's live-trade result; clear the `TODO(verify-live)`
    notes once the buy/sell/claim cycle is proven on devnet.
 
+## Market detail bug — fixed (2026-12-07 ~10:35 WAT)
+
+- **Symptom (browser-reproduced 10:33–10:35 WAT):** clicking "BTC above
+  $48500 in 7m?" → `/market/189129282775224` rendered a blank white
+  browser error page ("This page couldn't load", Reload/Back only — no
+  header, no skeleton, no in-app error). `/market/1` was NOT blank: it
+  showed the in-app "Market #1 does not exist on devnet yet."
+- **Root cause (confirmed on-chain for that exact market):**
+  `MarketAccount.marketId` is a BN (BN.js), and `toMarketView` assigned it
+  raw (`id: m.marketId`). The detail page renders `{view.id}` in the
+  "Market #" tile, so React threw "Objects are not valid as a React child"
+  the moment data loaded — an uncaught render throw that blanked the whole
+  page. `/market/1` never crashed because its fetch returns null, so the
+  error box renders and `{view.id}` is never reached. No numeric overflow:
+  ids are random u48 (`randomU48()`, max ~2.8e14 < 2^53), `Number(id)` and
+  BN `.toNumber()` are exact, and `u64SeedLE` is BN-based — PDA derivation
+  for 189129282775224 matched the on-chain PDA exactly.
+- **Fix:** `toMarketView` now returns a real number
+  (`m.marketId.toNumber()`, guarded); cards link by PDA
+  (`/market/${market.pda}`); detail page accepts PDA (via
+  `fetchMarketByPda`) or numeric id (fallback via `fetchMarketById`); a
+  null fetch is verified with `getAccountInfo` before calling a market
+  missing; fetch errors show the real error + Retry + Back; a 20s stall
+  timer replaces the endless skeleton; added `app/market/[id]/error.tsx`
+  segment error boundary so any future render throw shows an in-app error
+  instead of a blank page. Wallet "error — retry" (faucet capped) is a
+  status, not a throw — verified it cannot blank the page.
+- **Verified:** `tsc` 0, build PASS; node smoke on the exact market
+  (PDA `BDQdvuimEKzPY5RXtEbuPm8GRP9zPziDN8p9kvtobmVa`, id
+  189129282775224): `fetchMarketByPda` found, fixed id is a number,
+  numeric-fallback PDA matches; production server (port 3110): `/`,
+  `/market/189129282775224`, `/market/BDQd…Va`, `/market/1`,
+  `/api/keeper/status` all 200. Live-browser re-check of the exact URL is
+  still owed (generic agents have no live browser) — parent to confirm.
+
 ## Deploy fix (2026-12-07 ~09:47 WAT)
 
 - GitHub repo https://github.com/vickman787/pulse live, snapshot commit

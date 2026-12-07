@@ -22,7 +22,10 @@ export default function MarketCard({ market }: { market: MarketView }) {
 
   return (
     <Link
-      href={`/market/${market.id}`}
+      // PDA is the canonical identifier: numeric ids are random u48 values
+      // and re-deriving the PDA from them is an extra failure mode. The
+      // detail page also accepts a numeric id as a fallback.
+      href={`/market/${market.pda}`}
       className="group block rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 transition hover:border-lime-400/60 hover:bg-zinc-900"
     >
       <div className="flex items-start justify-between gap-2">

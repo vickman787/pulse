@@ -1,50 +1,125 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { PublicKey } from "@solana/web3.js";
 import type { MarketAccount } from "@pm-amm/sdk";
-import { fetchMarketById, type MarketView } from "@/lib/pm-amm/client";
+import {
+  fetchMarketById,
+  fetchMarketByPda,
+  getConnection,
+  getReadOnlyClient,
+  type MarketView,
+} from "@/lib/pm-amm/client";
 import { POLL_MS } from "@/lib/pm-amm/constants";
 import { formatDateTime, formatPct, formatTimeLeft, formatUsd } from "@/lib/format";
 import TradePanel from "@/components/TradePanel";
 
 export default function MarketPage() {
   const params = useParams<{ id: string }>();
-  const id = Number(params.id);
+  const raw = params.id ?? "";
   const [data, setData] = useState<{ view: MarketView; account: MarketAccount } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const loadedRef = useRef(false);
 
   const load = useCallback(async () => {
-    if (!Number.isFinite(id)) return;
+    // PDA is canonical; a numeric id is accepted as a fallback for old links.
+    const isNumeric = /^\d+$/.test(raw);
+    let pda: PublicKey | null = null;
     try {
-      const row = await fetchMarketById(id);
-      if (!row) {
-        setError(`Market #${id} does not exist on devnet yet.`);
-        return;
+      if (isNumeric) {
+        const row = await fetchMarketById(Number(raw));
+        if (row) {
+          loadedRef.current = true;
+          setData(row);
+          setError(null);
+          return;
+        }
+        // fetchMarket returned null: verify whether the account really
+        // exists before claiming it does not exist (it may just be an
+        // RPC hiccup / decode issue on an old-layout market).
+        pda = getReadOnlyClient().marketPda(Number(raw));
+      } else {
+        try {
+          pda = new PublicKey(raw);
+        } catch {
+          setError(`"${raw}" is not a valid market address or market number.`);
+          return;
+        }
+        const row = await fetchMarketByPda(pda);
+        if (row) {
+          loadedRef.current = true;
+          setData(row);
+          setError(null);
+          return;
+        }
       }
-      setData(row);
-      setError(null);
+      // Null result: check the account directly before declaring it missing.
+      const info = pda ? await getConnection().getAccountInfo(pda) : null;
+      if (!info) {
+        setError(
+          isNumeric
+            ? `Market #${raw} was not found on devnet — it may have been created on a different cluster or with an older program layout.`
+            : `No market account was found at ${raw} on devnet.`,
+        );
+      } else {
+        setError(
+          "Could not load this market from devnet right now — the account exists but the read failed (the public devnet RPC rate-limits). Please retry.",
+        );
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        `Could not load this market from devnet: ${e instanceof Error ? e.message : String(e)}`,
+      );
     }
-  }, [id]);
+  }, [raw]);
 
   useEffect(() => {
+    loadedRef.current = false;
+    setData(null);
+    setError(null);
     load();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, POLL_MS);
-    return () => clearInterval(timer);
+    // Never sit on the loading skeleton forever: if the RPC hangs, say so
+    // and offer a retry instead of a blank page.
+    const stall = setTimeout(() => {
+      if (!loadedRef.current) {
+        setError(
+          (prev) =>
+            prev ??
+            "Still loading after 20s — the devnet RPC may be rate-limiting. Please retry.",
+        );
+      }
+    }, 20_000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stall);
+    };
+  }, [load]);
+
+  const retry = useCallback(() => {
+    setError(null);
+    load();
   }, [load]);
 
   if (error && !data) {
     return (
       <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-6">
         <p className="font-bold text-red-200">{error}</p>
-        <Link href="/" className="mt-2 inline-block text-sm text-lime-300 underline">
-          ← Back to markets
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            onClick={retry}
+            className="rounded-xl bg-lime-400 px-4 py-2 text-sm font-bold text-black hover:bg-lime-300"
+          >
+            Retry
+          </button>
+          <Link href="/" className="inline-block rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
+            ← Back to markets
+          </Link>
+        </div>
       </div>
     );
   }

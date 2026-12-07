@@ -63,8 +63,15 @@ export interface MarketView {
 
 export function toMarketView(pda: PublicKey, m: MarketAccount): MarketView {
   const s = marketState(m);
+  // marketId is a BN (BN.js) at runtime despite the number-ish SDK surface:
+  // assigning it raw made view.id an object, which React cannot render
+  // (detail page crashed blank on `{view.id}`) and broke `===` comparisons
+  // against numeric ids elsewhere. Ids are random u48 (< 2^53), so toNumber()
+  // is exact. Guard the already-a-number case for safety.
+  const id =
+    typeof m.marketId === "number" ? m.marketId : m.marketId.toNumber();
   return {
-    id: m.marketId,
+    id,
     pda: pda.toBase58(),
     name: Buffer.from(m.name).toString("utf8").replace(/\0/g, "").trim(),
     authority: m.authority.toBase58(),
