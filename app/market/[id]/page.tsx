@@ -14,6 +14,7 @@ import {
 } from "@/lib/pm-amm/client";
 import { POLL_MS } from "@/lib/pm-amm/constants";
 import { formatDateTime, formatPct, formatTimeLeft, formatUsd } from "@/lib/format";
+import { ArrowLeftIcon, ArrowUpRightIcon } from "@/components/icons";
 import TradePanel from "@/components/TradePanel";
 
 export default function MarketPage() {
@@ -110,17 +111,18 @@ export default function MarketPage() {
 
   if (error && !data) {
     return (
-      <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-6">
+      <div role="alert" className="rounded-2xl border border-red-500/40 bg-red-500/10 p-6 shadow-card">
         <p className="font-bold text-red-200">{error}</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             onClick={retry}
-            className="rounded-xl bg-lime-400 px-4 py-2 text-sm font-bold text-black hover:bg-lime-300"
+            className="min-h-11 rounded-xl bg-volt px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-lime-300 active:scale-[0.98]"
           >
             Retry
           </button>
-          <Link href="/" className="inline-block rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
-            ← Back to markets
+          <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-body transition-colors duration-150 hover:bg-surface-raised">
+            <ArrowLeftIcon className="h-4 w-4" />
+            Back to markets
           </Link>
         </div>
       </div>
@@ -128,7 +130,7 @@ export default function MarketPage() {
   }
 
   if (!data) {
-    return <div className="h-96 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/70" />;
+    return <div className="h-96 animate-pulse rounded-2xl bg-surface shadow-card" />;
   }
 
   const { view } = data;
@@ -136,22 +138,26 @@ export default function MarketPage() {
 
   return (
     <div>
-      <Link href="/" className="text-sm font-semibold text-zinc-400 hover:text-lime-300">
-        ← All markets
+      <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-volt">
+        <ArrowLeftIcon className="h-4 w-4" />
+        All markets
       </Link>
 
       <div className="mt-3 grid gap-5 lg:grid-cols-[1fr_380px]">
         <div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 sm:p-6">
+          <div className="rounded-2xl bg-surface p-5 shadow-card sm:p-6">
             <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide ${
                 view.resolved
                   ? "bg-zinc-700/60 text-zinc-200"
                   : view.expired
                     ? "border border-amber-400/40 bg-amber-400/15 text-amber-300"
-                    : "border border-lime-400/40 bg-lime-400/15 text-lime-300"
+                    : "border border-volt/40 bg-volt/15 text-volt"
               }`}
             >
+              {!view.resolved && !view.expired && (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" aria-hidden="true" />
+              )}
               {view.resolved
                 ? `RESOLVED · ${view.winner?.toUpperCase()} WON`
                 : view.expired
@@ -159,7 +165,7 @@ export default function MarketPage() {
                   : "LIVE"}
             </span>
             <h1 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">{view.name}</h1>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-sm tabular-nums text-muted">
               Ends {formatDateTime(view.endTs)} ·{" "}
               {view.resolved || view.expired ? "ended" : `${formatTimeLeft(view.secondsLeft)} left`}
             </p>
@@ -167,59 +173,60 @@ export default function MarketPage() {
             <div className="mt-6">
               <div className="flex items-end justify-between">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-lime-300">Yes</span>
-                  <span className="ml-2 font-mono text-4xl font-bold text-lime-300">{formatPct(view.yesPrice)}</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-volt">Yes</span>
+                  <span className="ml-2 font-mono text-4xl font-bold tabular-nums text-volt">{formatPct(view.yesPrice)}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-semibold uppercase tracking-wider text-rose-300">No</span>
-                  <span className="ml-2 font-mono text-4xl font-bold text-rose-300">{formatPct(1 - view.yesPrice)}</span>
+                  <span className="ml-2 font-mono text-4xl font-bold tabular-nums text-rose-300">{formatPct(1 - view.yesPrice)}</span>
                 </div>
               </div>
-              <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-zinc-800">
-                <div className="bg-lime-400 transition-all" style={{ width: `${yesPct}%` }} />
+              <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-surface-sunken">
+                <div className="bg-volt transition-[width] duration-300 ease-out" style={{ width: `${yesPct}%` }} />
                 <div className="flex-1 bg-rose-400/80" />
               </div>
-              <p className="mt-2 text-xs text-zinc-500">
+              <p className="mt-2 text-xs text-muted">
                 Price = market-implied probability. It moves with every trade on the pm-AMM curve.
               </p>
             </div>
 
             <div className="mt-6 grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-xl bg-zinc-950/70 p-3">
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">Pool</p>
-                <p className="mt-1 font-mono font-bold">{formatUsd(view.liquidityUsdc)}</p>
-                <p className="text-[11px] text-zinc-500">mUSDC</p>
+              <div className="rounded-lg bg-surface-sunken p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Pool</p>
+                <p className="mt-1 font-mono font-bold tabular-nums">{formatUsd(view.liquidityUsdc)}</p>
+                <p className="text-[11px] text-muted">mUSDC</p>
               </div>
-              <div className="rounded-xl bg-zinc-950/70 p-3">
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">Market #</p>
-                <p className="mt-1 font-mono font-bold">{view.id}</p>
-                <p className="text-[11px] text-zinc-500">on-chain id</p>
+              <div className="rounded-lg bg-surface-sunken p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Market #</p>
+                <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{view.id}</p>
+                <p className="text-[11px] text-muted">on-chain id</p>
               </div>
-              <div className="rounded-xl bg-zinc-950/70 p-3">
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">Fee</p>
-                <p className="mt-1 font-mono font-bold">2%</p>
-                <p className="text-[11px] text-zinc-500">per swap</p>
+              <div className="rounded-lg bg-surface-sunken p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Fee</p>
+                <p className="mt-1 font-mono font-bold tabular-nums">2%</p>
+                <p className="text-[11px] text-muted">per swap</p>
               </div>
             </div>
 
-            <div className="mt-6 rounded-xl bg-zinc-950/70 p-4 text-sm leading-relaxed text-zinc-300">
-              <h2 className="font-bold text-zinc-100">How this market resolves</h2>
+            <div className="mt-6 rounded-lg bg-surface-sunken p-4 text-sm leading-relaxed text-body">
+              <h2 className="font-bold text-ink">How this market resolves</h2>
               <p className="mt-1">
                 When the clock hits zero, the Pyth keeper checks the live price of the
                 asset (Pyth Hermes, CoinGecko fallback). If the price is above the
                 target in the market name, YES wins; otherwise NO wins. Winners claim
                 1 mUSDC per winning token.
               </p>
-              <p className="mt-2 font-mono text-xs text-zinc-500">
+              <p className="mt-2 break-all font-mono text-xs text-muted">
                 market PDA: {view.pda}
               </p>
               <a
                 href={`https://solscan.io/account/${view.pda}?cluster=devnet`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-xs text-lime-300 underline"
+                className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg px-1 text-xs font-semibold text-volt transition-colors duration-150 hover:underline"
               >
-                View on Solscan ↗
+                View on Solscan
+                <ArrowUpRightIcon className="h-3.5 w-3.5" />
               </a>
             </div>
           </div>

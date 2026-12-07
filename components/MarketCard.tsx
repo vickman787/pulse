@@ -3,22 +3,23 @@
 import Link from "next/link";
 import type { MarketView } from "@/lib/pm-amm/client";
 import { formatPct, formatTimeLeft, formatUsd } from "@/lib/format";
+import { ArrowRightIcon, ClockIcon, DropletIcon } from "@/components/icons";
 
+/**
+ * Dense market row (Polymarket-style): the list is the product, so each
+ * market is one quiet row separated by a hairline — not a card. Lime is
+ * reserved for the YES price and the YES bar segment only; the status is a
+ * neutral gray label with a small dot, never a colored pill.
+ */
 export default function MarketCard({ market }: { market: MarketView }) {
   const yesPct = market.yesPrice * 100;
   const status = market.resolved
     ? market.winner === "yes"
-      ? "RESOLVED · YES"
-      : "RESOLVED · NO"
+      ? "Resolved · Yes"
+      : "Resolved · No"
     : market.expired
-      ? "ENDED · AWAITING KEEPER"
-      : "LIVE";
-
-  const statusClass = market.resolved
-    ? "bg-zinc-700/60 text-zinc-200"
-    : market.expired
-      ? "bg-amber-400/15 text-amber-300 border border-amber-400/40"
-      : "bg-lime-400/15 text-lime-300 border border-lime-400/40";
+      ? "Ended · awaiting keeper"
+      : null;
 
   return (
     <Link
@@ -26,43 +27,63 @@ export default function MarketCard({ market }: { market: MarketView }) {
       // and re-deriving the PDA from them is an extra failure mode. The
       // detail page also accepts a numeric id as a fallback.
       href={`/market/${market.pda}`}
-      className="group block rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 transition hover:border-lime-400/60 hover:bg-zinc-900"
+      aria-label={`${market.name} — YES ${formatPct(market.yesPrice)}, NO ${formatPct(1 - market.yesPrice)}${status ? `, ${status.toLowerCase()}` : ", live"}`}
+      className="group block border-b border-line px-1 py-3 transition-colors duration-150 hover:bg-surface active:bg-surface-raised sm:px-2"
     >
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[15px] font-bold leading-snug text-zinc-50 group-hover:text-lime-300">
-          {market.name}
-        </h3>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${statusClass}`}>
-          {status}
-        </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <h3 className="text-balance text-[15px] font-semibold leading-snug text-ink">
+            {market.name}
+          </h3>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <ClockIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">
+                {market.resolved || market.expired ? "ended" : `${formatTimeLeft(market.secondsLeft)} left`}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <DropletIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="font-mono tabular-nums text-body">{formatUsd(market.liquidityUsdc)}</span>
+              <span>mUSDC pool</span>
+            </span>
+            {status && (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" aria-hidden="true" />
+                {status}
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-4">
+          <div className="flex items-baseline gap-3">
+            <span className="inline-flex items-baseline gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Yes</span>
+              <span className="font-mono text-lg font-bold tabular-nums text-volt">
+                {formatPct(market.yesPrice)}
+              </span>
+            </span>
+            <span className="inline-flex items-baseline gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">No</span>
+              <span className="font-mono text-lg font-bold tabular-nums text-rose-300">
+                {formatPct(1 - market.yesPrice)}
+              </span>
+            </span>
+          </div>
+          <span className="inline-flex min-h-9 items-center gap-1 rounded-md border border-line bg-surface px-3 text-xs font-bold text-body transition-colors duration-150 group-hover:border-zinc-500 group-hover:text-ink">
+            Trade
+            <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </div>
       </div>
 
-      {/* YES / NO price bar */}
-      <div className="mt-4">
-        <div className="flex items-end justify-between">
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-lime-300">Yes</span>
-            <span className="ml-2 font-mono text-2xl font-bold text-lime-300">{formatPct(market.yesPrice)}</span>
-          </div>
-          <div className="text-right">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">No</span>
-            <span className="ml-2 font-mono text-2xl font-bold text-rose-300">{formatPct(1 - market.yesPrice)}</span>
-          </div>
-        </div>
-        <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-zinc-800">
-          <div className="bg-lime-400 transition-all" style={{ width: `${yesPct}%` }} />
-          <div className="flex-1 bg-rose-400/80" />
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between text-xs text-zinc-400">
-        <span>
-          ⏱ {market.resolved || market.expired ? "ended" : `${formatTimeLeft(market.secondsLeft)} left`}
-        </span>
-        <span>
-          💧 <span className="font-mono text-zinc-200">{formatUsd(market.liquidityUsdc)}</span> mUSDC pool
-        </span>
-        <span className="text-lime-300 font-semibold group-hover:underline">Trade →</span>
+      {/* Thin YES/NO split bar: volt YES segment, neutral remainder. */}
+      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden="true">
+        <div
+          className="h-full bg-volt transition-[width] duration-300 ease-out"
+          style={{ width: `${yesPct}%` }}
+        />
       </div>
     </Link>
   );

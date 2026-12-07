@@ -10,6 +10,7 @@ import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { getBalances, type Balances } from "@/lib/pm-amm/burner";
 import { shortAddress } from "@/lib/format";
+import { ArrowUpRightIcon, ChevronDownIcon } from "@/components/icons";
 
 export default function ConnectWalletButton() {
   const { publicKey, connected, connecting, disconnect } = useWallet();
@@ -37,7 +38,7 @@ export default function ConnectWalletButton() {
       <button
         onClick={() => setVisible(true)}
         disabled={connecting}
-        className="rounded-full bg-lime-400 px-3 py-1.5 text-xs font-bold text-black hover:bg-lime-300 disabled:opacity-50"
+        className="min-h-10 rounded-full bg-volt px-3.5 py-2 text-xs font-bold text-black transition-colors duration-150 hover:bg-lime-300 disabled:opacity-50 active:scale-[0.98]"
       >
         {connecting ? "Connecting…" : "Connect Wallet"}
       </button>
@@ -48,27 +49,29 @@ export default function ConnectWalletButton() {
     <div className="relative">
       <button
         onClick={() => setShowMenu((v) => !v)}
-        className="flex items-center gap-2 rounded-full border border-lime-400/60 bg-lime-400/10 px-3 py-1.5 text-xs hover:border-lime-400"
+        aria-expanded={showMenu}
+        aria-haspopup="true"
+        className="flex min-h-10 items-center gap-2 rounded-full border border-volt/60 bg-volt/10 px-3 py-2 text-xs transition-colors duration-150 hover:border-volt active:scale-[0.98]"
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-lime-400" />
-        <span className="font-mono text-lime-200">{shortAddress(publicKey!.toBase58())}</span>
-        <span className="hidden md:inline text-lime-300 font-semibold">
+        <span className="h-1.5 w-1.5 rounded-full bg-volt" aria-hidden="true" />
+        <span className="font-mono tabular-nums text-lime-200">{shortAddress(publicKey!.toBase58())}</span>
+        <span className="hidden md:inline font-semibold tabular-nums text-volt">
           {balances ? `${balances.usdc.toLocaleString()} mUSDC` : "…"}
         </span>
-        <span className="hidden md:inline text-zinc-400">
+        <span className="hidden md:inline tabular-nums text-muted">
           {balances ? `${balances.sol.toFixed(3)} SOL` : ""}
         </span>
-        <span className="text-zinc-500">▾</span>
+        <ChevronDownIcon className={`h-3.5 w-3.5 text-muted transition-transform duration-150 ${showMenu ? "rotate-180" : ""}`} />
       </button>
       {showMenu && (
-        <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-2xl">
-          <p className="text-[11px] uppercase tracking-wider text-zinc-500">Connected wallet</p>
-          <p className="mt-1 break-all font-mono text-xs text-zinc-200">{publicKey!.toBase58()}</p>
-          <p className="mt-2 text-sm text-zinc-300">
+        <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl bg-surface p-3 shadow-popover">
+          <p className="text-[11px] uppercase tracking-wider text-muted">Connected wallet</p>
+          <p className="mt-1 break-all font-mono text-xs text-body">{publicKey!.toBase58()}</p>
+          <p className="mt-2 text-sm tabular-nums text-body">
             {balances?.usdc.toLocaleString() ?? "—"} mUSDC ·{" "}
             {balances?.sol.toFixed(4) ?? "—"} SOL
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-zinc-500">
+          <p className="mt-1 text-[11px] leading-snug text-muted">
             Devnet only. Trades sign in Phantom / Solflare — no faucet needed
             when this wallet already holds SOL and mUSDC.
           </p>
@@ -77,16 +80,17 @@ export default function ConnectWalletButton() {
               href={`https://solscan.io/account/${publicKey!.toBase58()}?cluster=devnet`}
               target="_blank"
               rel="noreferrer"
-              className="rounded-lg border border-zinc-600 px-3 py-1.5 text-xs text-zinc-200"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs text-body transition-colors duration-150 hover:bg-surface-raised"
             >
-              Solscan ↗
+              Solscan
+              <ArrowUpRightIcon className="h-3.5 w-3.5" />
             </a>
             <button
               onClick={async () => {
                 await disconnect();
                 setShowMenu(false);
               }}
-              className="rounded-lg border border-red-500/50 px-3 py-1.5 text-xs font-semibold text-red-300"
+              className="min-h-11 rounded-lg border border-red-500/50 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors duration-150 hover:bg-red-500/10 active:scale-[0.98]"
             >
               Disconnect
             </button>

@@ -1,11 +1,73 @@
 @import "tailwindcss";
 
 @theme {
+  /* Brand — unchanged. */
   --color-volt: #a3e635;
+
+  /* Semantic surface tokens (dark terminal). Components use these, not raw hex. */
+  --color-ink: #f4f4f5;
+  --color-body: #d4d4d8;
+  --color-muted: #a1a1aa; /* dimmest gray that still clears 4.5:1 on #070907 */
+  --color-surface: #0e100d;
+  --color-surface-raised: #15170f;
+  --color-surface-sunken: #050605;
+  --color-line: #232823;
+
+  /* Layered shadows (dark mode): a 1px ring + soft elevation instead of a
+   * flat border. Borders stay on dividers and layout separators only. */
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5),
+    0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  /* Hover elevation is neutral white, never volt: lime is reserved for the
+   * logo, the primary action, and the YES price. */
+  --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 4px rgba(0, 0, 0, 0.5),
+    0 12px 32px -12px rgba(0, 0, 0, 0.7);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 40px -8px rgba(0, 0, 0, 0.75);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   background: #070907;
   color: #f4f4f5;
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Headings balance, paragraphs stay pretty — no ragged last lines. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+figcaption {
+  text-wrap: pretty;
+}
+
+/* Visible focus everywhere: a 2px volt ring. Individual components may add
+ * their own focus:border treatment on top; this is the baseline. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-volt);
+  outline-offset: 2px;
+}
+
+/* Touch: remove the 300ms tap delay. */
+button,
+a {
+  touch-action: manipulation;
+}
+
+/* Motion: respect the OS preference — no pulse, no transitions, no smooth
+ * scrolling when reduced motion is requested. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
