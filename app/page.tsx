@@ -1,0 +1,121 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
+import { POLL_MS } from "@/lib/pm-amm/constants";
+import MarketCard from "@/components/MarketCard";
+
+export default function HomePage() {
+  const [markets, setMarkets] = useState<MarketView[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await fetchAllMarkets();
+      setMarkets(rows);
+      setError(null);
+      setUpdatedAt(new Date());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    // Poll >= 15s; pause when the tab is hidden (public devnet RPC rate-limits).
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const live = markets?.filter((m) => !m.resolved && !m.expired) ?? [];
+  const closed = markets?.filter((m) => m.resolved || m.expired) ?? [];
+
+  return (
+    <div>
+      <section className="rounded-3xl border border-zinc-800 bg-gradient-to-br from-lime-400/15 via-zinc-900 to-zinc-900 p-6 sm:p-8">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-lime-300">
+          Solana devnet · pm-AMM · Pyth-resolved
+        </p>
+        <h1 className="mt-2 text-3xl font-black leading-tight sm:text-5xl">
+          Bet the next move.
+          <br />
+          <span className="text-lime-400">Get paid in minutes.</span>
+        </h1>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+          Short-duration crypto price markets: will BTC, SOL or ETH be above a
+          target price by Friday — or in the next 10 minutes? Buy YES or NO in
+          one tap with a burner wallet. A Pyth keeper resolves every market
+          automatically when time runs out.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3 text-xs font-semibold">
+          <span className="rounded-full bg-zinc-800 px-3 py-1.5 text-zinc-200">⚡ 1-tap trades, no wallet install</span>
+          <span className="rounded-full bg-zinc-800 px-3 py-1.5 text-zinc-200">🤖 Pyth keeper auto-resolves</span>
+          <span className="rounded-full bg-zinc-800 px-3 py-1.5 text-zinc-200">💵 1,000 mUSDC free on join</span>
+        </div>
+      </section>
+
+      {error && (
+        <div className="mt-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+          Couldn&apos;t load markets from devnet: {error}{" "}
+          <button onClick={load} className="font-bold underline">Retry</button>
+          <span className="text-red-300/70"> (public devnet RPC rate-limits — wait a few seconds and retry)</span>
+        </div>
+      )}
+
+      {markets === null && !error && (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-44 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/70" />
+          ))}
+        </div>
+      )}
+
+      {markets !== null && markets.length === 0 && (
+        <div className="mt-6 rounded-2xl border border-dashed border-zinc-700 p-8 text-center">
+          <p className="text-lg font-bold">No markets on devnet yet</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            The seed script hasn&apos;t run yet. Markets are created with{" "}
+            <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs">node scripts/seed-markets.cjs</code>{" "}
+            — see STATUS.md.
+          </p>
+        </div>
+      )}
+
+      {live.length > 0 && (
+        <>
+          <div className="mt-8 flex items-baseline justify-between">
+            <h2 className="text-lg font-black">
+              Live markets <span className="text-lime-400">({live.length})</span>
+            </h2>
+            {updatedAt && (
+              <span className="text-xs text-zinc-500">
+                updated {updatedAt.toLocaleTimeString()} · refreshes every 20s
+              </span>
+            )}
+          </div>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {live.map((m) => (
+              <MarketCard key={m.pda} market={m} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {closed.length > 0 && (
+        <>
+          <h2 className="mt-8 text-lg font-black text-zinc-300">
+            Ended &amp; resolved <span className="text-zinc-500">({closed.length})</span>
+          </h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {closed.map((m) => (
+              <MarketCard key={m.pda} market={m} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,136 @@
+# Pulse — build status (STEP 3: deploy + repo prep)
+
+**Updated:** 2026-12-07 ~09:45 WAT · **Deadline:** Tue Dec 8, 2026 10pm WAT
+
+## Deploy + repo status (2026-12-07 ~09:45 WAT)
+
+- **Vercel: NOT deployed yet — blocked on the GitHub repo.** No `pulse`
+  project exists. The Vercel connector cannot deploy from local files
+  (create_deployment needs every file inlined; ~49 files, no local-file
+  upload tool), so the deploy must go through `create_git_project` once the
+  repo exists. Team ready: `vickman787's projects`
+  (`team_6hfmnHlzerb14NruZre4ny83`). No env vars set; keeper stays dry-run
+  (no PULSE_KEEPER_KEYPAIR yet — correct until the builder wallet is funded).
+- **GitHub repo: NOT created yet — API 403 as expected.** `create_repository`
+  via the connected App failed: `POST https://api.github.com/user/repos:
+  403 Resource not accessible by integration`. Name `pulse` confirmed free
+  under vickman787 (search returned 0; `pulse-solana` also free). **Needs
+  the browser route:** create an empty PUBLIC repo `pulse`, no README, at
+  github.com/new, exactly like Ariadne-test was created. Then push + Vercel
+  link can run immediately.
+- **Local git ready:** `git init -b main`, commit `de35ac0` (49 files),
+  remote `origin` set to `https://github.com/vickman787/pulse.git`.
+  `.gitignore` FIXED: now excludes `/verify/devnet-wallet.json` (devnet
+  keypair — was unignored), `/verify/node_modules`, `/verify/retry.log`.
+  Verified: no keypair/secret/env/log file is tracked. `.env.example`
+  force-added (safe template only).
+- **Build re-verified 2026-12-07 ~09:45 WAT:** `npx tsc --noEmit` 0 errors,
+  `npm run build` PASS. Routes: `/`, `/how-it-works` static;
+  `/market/[id]`, `/api/keeper`, `/api/keeper/status` dynamic.
+- **Faucet retry loop untouched and still running** (pid 6342,
+  attempt 3/90 at ~09:35 WAT, still 429 "try again in 10 h", clears
+  ~19:14 WAT). Do NOT seed markets or run the live trade until it clears.
+
+## What is done
+
+- Next.js 16.5.0 (App Router, TypeScript, Tailwind v4) scaffolded at
+  `~/workspace/pulse/` with npm. Vercel-ready, no custom server.
+- Deps: `@pm-amm/sdk@0.2.0`, `@solana/web3.js@1.99.0`,
+  `@anchor-lang/core@1.2.2`, `@solana/spl-token@0.4.15`, `bs58@6.0.0`.
+  Single copy of web3.js (npm deduped; SDK peer deps satisfied).
+- **Verbatim copies** in `lib/pm-amm/`: `pm-amm-helpers.ts` (154 lines),
+  `burner.ts` (154), `useBurnerWallet.ts` (94) — fetched from
+  predict-pm-amm.dev, zero adaptations. Quotes use `quoteSwap`/`minOutput`
+  only; no hand-rolled quotes anywhere.
+- Pages: `/` (market list, live YES price, time left, pool), `/market/[id]`
+  (trade panel: YES/NO, amount presets, live quote, 1-tap buy, sell back,
+  positions, claim), `/how-it-works` (Pyth keeper explainer + keeper status).
+  Dark trading-terminal look, lime accent, mobile-first. Header has the
+  burner wallet (auto-create + auto-fund via faucet, mUSDC + SOL balances,
+  DEVNET ONLY badge).
+- Data layer `lib/pm-amm/client.ts`: read-only client (devnet RPC, program
+  ID + mUSDC mint hard-coded), `fetchAllMarkets(443)`, `fetchMarketById`,
+  batched position reads, and trading fns (`buyOutcome`, `sellOutcome`,
+  `claimWinnings`, `resolveMarket`, `createMarket`) wired to the burner
+  signing client per llms.txt.
+- Keeper: `lib/keeper/` + `POST /api/keeper` (Vercel Cron every minute in
+  `vercel.json`) + `GET /api/keeper/status`. Chain-state-first, idempotent
+  (skips resolved), 60s grace after endTs, Hermes primary + CoinGecko
+  fallback, dry-run mode when `PULSE_KEEPER_KEYPAIR` is unset. Manual
+  "Resolve now" button on ended market pages. Log: in-memory +
+  `data/keeper-log.json` (best-effort; Vercel fs is read-only).
+- Seed script `scripts/seed-markets.cjs` (Node CJS, `require()` for anchor):
+  8 markets, 50 mUSDC each, 5000 bps — 3× Fri Dec 11, 3× 24h, 2× demos.
+  Builder keypair generated at `verify-seed/builder-keypair.json`
+  (gitignored): pubkey `HrgH86pbS64cJesqwubykSUrFsf8aFnKaatxSLnwZTsp`, unfunded.
+
+## Verification (all run 2026-12-07)
+
+- `npx tsc --noEmit` → **0 errors** (one fix: scaffold's `LayoutProps` type
+  replaced with explicit `{ children: React.ReactNode }`).
+- `npm run build` → **PASS**. Two fixes, both documented in code:
+  1. Removed scaffold's `cacheComponents: true` (incompatible with the
+     keeper routes' `force-dynamic`).
+  2. `@anchor-lang/core` browser build requires `fs` → Turbopack
+     `resolveAlias: { fs: { browser: "./lib/fs-stub.js" } }` (browser-only
+     alias per Next 16 upgrade guide; server routes keep real `fs`).
+  No Buffer polyfill was needed (Next provides it).
+- Production server smoke test (`npm run start`, port 3107): `/`, `/how-it-works`,
+  `/market/1`, `GET /api/keeper/status` all **200**. `POST /api/keeper`
+  → 200, dry-run, honest error "no seed manifest — run seed script first";
+  run was written to `data/keeper-log.json`.
+- Seed pre-flight run (read-only): exits 1 with funding instructions —
+  builder wallet holds 0 SOL / 0 mUSDC. **No markets created, nothing spent.**
+- **No mock data anywhere.** With no markets on-chain yet, the list renders
+  an honest empty state. No prices, trades, or resolutions are faked.
+
+## Known findings (for the coordinator)
+
+- **Hermes `/v2/updates/price/latest` returned `401 unauthorized` from this
+  VM on 2026-12-07** (while `/v2/price_feeds` worked). Keeper therefore tries
+  Hermes first, CoinGecko fallback — resolution still works. Re-check Hermes
+  from the Vercel deployment; if it 401s there too, CoinGecko carries it.
+- **Vercel Cron every minute needs a Pro plan** (Hobby = daily only). If
+  still on Hobby, trigger `POST /api/keeper` from an external cron (e.g.
+  cron-job.org) or accept the in-app "Resolve now" button as the trigger.
+- Seed targets were set from live prices 2026-12-07 ~07:15 WAT
+  (BTC $47,949 · SOL $61.55 · ETH $1,487.19, CoinGecko): BTC >$50k,
+  SOL >$65, ETH >$1.6k by Fri; 24h: BTC >$49k, SOL >$64, ETH >$1,550;
+  demos: BTC >$48k / 10 min, SOL >$62 / 15 min.
+- Trading fns carry `TODO(verify-live)` notes: wired exactly per
+  llms.txt/hackathon.md, but the parallel devnet verifier had not returned
+  when this was built — confirm the buy/sell/claim cycle against its result
+  before calling the app live. The sell path in particular is unexercised.
+- `~/workspace/pulse/verify/` was not touched (other agent's live verification).
+
+## Seed command (coordinator runs AFTER the devnet trade is verified)
+
+```bash
+cd ~/workspace/pulse
+# 1. Fund the builder wallet (1,000 mUSDC + SOL; repeat/hour if needed):
+curl -X POST https://pm-amm-devnet.vercel.app/api/faucet \
+  -H 'content-type: application/json' \
+  -d '{"wallet":"HrgH86pbS64cJesqwubykSUrFsf8aFnKaatxSLnwZTsp"}'
+#    (+ `solana airdrop 1 HrgH86pbS64cJesqwubykSUrFsf8aFnKaatxSLnwZTsp --url devnet`
+#       if SOL is still short — needs >= 0.5 SOL + >= 400 mUSDC)
+# 2. Seed:
+node scripts/seed-markets.cjs
+# 3. Commit data/markets.json (keeper manifest) — never commit verify-seed/.
+# 4. Set PULSE_KEEPER_KEYPAIR (base58 builder secret) in Vercel env.
+```
+
+## Left
+
+1. **Browser: create empty PUBLIC repo `pulse` (no README) at github.com/new.**
+2. Push local commit `de35ac0` to origin main (remote already set), then
+   Vercel `create_git_project` repo `vickman787/pulse`,
+   team `team_6hfmnHlzerb14NruZre4ny83` — verify `/`, `/how-it-works`,
+   `GET /api/keeper/status` return 200 on the live URL.
+3. Live market seeding (command above, after faucet clears ~19:14 WAT) +
+   verify markets appear on `/`.
+4. Set `PULSE_KEEPER_KEYPAIR` in Vercel (+ optional `KEEPER_SECRET`).
+5. End-to-end cycle on the deployed app: fund burner → buy YES → sell back
+   → wait for a demo market to end → keeper resolves → claim winnings.
+6. Confirm Hermes vs CoinGecko behaviour from Vercel (see finding above).
+7. Confirm the verifier's live-trade result; clear the `TODO(verify-live)`
+   notes once the buy/sell/claim cycle is proven on devnet.

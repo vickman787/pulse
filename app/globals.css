@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme {
+  --color-volt: #a3e635;
+}
+
+body {
+  background: #070907;
+  color: #f4f4f5;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
