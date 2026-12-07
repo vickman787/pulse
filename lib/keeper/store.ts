@@ -10,7 +10,8 @@ import { promises as fs } from "fs";
 import path from "path";
 
 export interface KeeperMarketResult {
-  marketId: number;
+  /** Decimal string: market ids are u64 and can exceed 2^53-1. */
+  marketId: string;
   pda: string;
   name: string;
   action: "resolved" | "would-resolve" | "skipped" | "error";

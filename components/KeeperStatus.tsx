@@ -8,7 +8,7 @@ interface StatusBody {
     at: string;
     durationMs: number;
     dryRun: boolean;
-    markets: { marketId: number; name: string; action: string; reason: string; side?: string; signature?: string }[];
+    markets: { marketId: string; name: string; action: string; reason: string; side?: string; signature?: string }[];
     error?: string;
   } | null;
   keeperConfigured: boolean;

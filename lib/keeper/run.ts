@@ -100,7 +100,8 @@ export async function runKeeper(): Promise<KeeperRun> {
     for (const seed of due) {
       const pda = new PublicKey(seed.pda);
       const base: KeeperMarketResult = {
-        marketId: seed.marketId,
+        // Seeded ids are our own randomU48 (< 2^53) so String() is exact.
+        marketId: String(seed.marketId),
         pda: seed.pda,
         name: seed.name,
         action: "skipped",

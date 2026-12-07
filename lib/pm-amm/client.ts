@@ -45,7 +45,12 @@ export function getReadOnlyClient(): PmAmmClient {
 // ---------------------------------------------------------------------------
 
 export interface MarketView {
-  id: number;
+  /** Market id as a decimal string. marketId is a u64 on-chain: 1,181 of the
+   * 12,099 devnet markets (Dec 7) have ids > 2^53-1 (max seen
+   * 18388394758509701894), so BN.toNumber() throws "Number can only safely
+   * store up to 53 bits" and used to kill the whole homepage list. A string
+   * id is exact for every market; routing uses the PDA, not the id. */
+  id: string;
   pda: string;
   name: string;
   authority: string;
@@ -61,22 +66,41 @@ export interface MarketView {
   initialPriceBps: number;
 }
 
+/** BN / bigint / number -> exact decimal string. Never throws. */
+function bnToString(v: unknown): string {
+  if (typeof v === "number") return String(v);
+  if (typeof v === "bigint") return v.toString();
+  return (v as { toString: () => string }).toString();
+}
+
+/** BN / bigint / number -> JS number, but only when it fits in 2^53-1.
+ * Throws a descriptive error (instead of BN's bare 53-bit message) when the
+ * value is too large — callers decide whether to skip or surface it. */
+function bnToSafeNumber(field: string, v: unknown): number {
+  if (typeof v === "number") return v;
+  const big = typeof v === "bigint" ? v : BigInt(bnToString(v));
+  if (big > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error(`${field} ${big.toString()} exceeds 2^53-1`);
+  }
+  return Number(big);
+}
+
 export function toMarketView(pda: PublicKey, m: MarketAccount): MarketView {
   const s = marketState(m);
-  // marketId is a BN (BN.js) at runtime despite the number-ish SDK surface:
-  // assigning it raw made view.id an object, which React cannot render
-  // (detail page crashed blank on `{view.id}`) and broke `===` comparisons
-  // against numeric ids elsewhere. Ids are random u48 (< 2^53), so toNumber()
-  // is exact. Guard the already-a-number case for safety.
-  const id =
-    typeof m.marketId === "number" ? m.marketId : m.marketId.toNumber();
+  // marketId is a u64 BN at runtime. The previous fix used toNumber() on the
+  // assumption ids are random u48 — wrong: ~10% of devnet markets have ids
+  // above 2^53-1, and one such market threw inside fetchAllMarkets and
+  // aborted the entire homepage list. The id is now a string (exact).
+  // endTs is a timestamp (~1.7e9), far below 2^53 — verified 0 overflowing
+  // across all 12,099 devnet markets on Dec 7 — but still goes through the
+  // guarded conversion so a bad market fails loudly, per-market, not silently.
   return {
-    id,
+    id: bnToString(m.marketId),
     pda: pda.toBase58(),
     name: Buffer.from(m.name).toString("utf8").replace(/\0/g, "").trim(),
     authority: m.authority.toBase58(),
     yesPrice: s.price,
-    endTs: m.endTs.toNumber(),
+    endTs: bnToSafeNumber("endTs", m.endTs),
     secondsLeft: s.secondsLeft,
     expired: s.expired,
     resolved: m.resolved,
@@ -86,27 +110,45 @@ export function toMarketView(pda: PublicKey, m: MarketAccount): MarketView {
   };
 }
 
-/** All markets on devnet (443 = current Market account size; skips old layouts). */
+/** All markets on devnet (443 = current Market account size; skips old layouts).
+ * One bad market must never kill the list again: each conversion is wrapped,
+ * the bad market is skipped (and logged with its PDA), and the rest are
+ * returned. Previously a single marketId > 2^53-1 threw inside .map() and
+ * the homepage showed only the red "Number can only safely store up to
+ * 53 bits" banner. */
 export async function fetchAllMarkets(): Promise<MarketView[]> {
   const client = getReadOnlyClient();
   const rows = await client.fetchAllMarkets(443);
-  const views = rows
-    .map(({ publicKey, account }) => toMarketView(publicKey, account))
-    .sort((a, b) => {
-      // Live markets first, soonest-ending first; resolved/expired last.
-      const aLive = !a.resolved && !a.expired ? 0 : 1;
-      const bLive = !b.resolved && !b.expired ? 0 : 1;
-      return aLive - bLive || a.endTs - b.endTs;
-    });
+  const views: MarketView[] = [];
+  let skipped = 0;
+  for (const { publicKey, account } of rows) {
+    try {
+      views.push(toMarketView(publicKey, account));
+    } catch (e) {
+      skipped += 1;
+      console.warn(
+        `[pulse] skipping unparseable market ${publicKey.toBase58()}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  if (skipped > 0) console.warn(`[pulse] fetchAllMarkets skipped ${skipped}/${rows.length} markets`);
+  views.sort((a, b) => {
+    // Live markets first, soonest-ending first; resolved/expired last.
+    const aLive = !a.resolved && !a.expired ? 0 : 1;
+    const bLive = !b.resolved && !b.expired ? 0 : 1;
+    return aLive - bLive || a.endTs - b.endTs;
+  });
   return views;
 }
 
-/** One market by its numeric id (the id returned by createMarket, not the PDA). */
+/** One market by its id (the id returned by createMarket, not the PDA).
+ * Accepts bigint/string so ids above 2^53-1 survive the round trip exactly;
+ * the PDA derivation (u64 seed) takes number | bigint. */
 export async function fetchMarketById(
-  id: number,
+  id: number | bigint | string,
 ): Promise<{ view: MarketView; account: MarketAccount } | null> {
   const client = getReadOnlyClient();
-  const pda = client.marketPda(id);
+  const pda = client.marketPda(typeof id === "string" ? BigInt(id) : id);
   const account = await client.fetchMarket(pda);
   if (!account) return null;
   return { view: toMarketView(pda, account), account };

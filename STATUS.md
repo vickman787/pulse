@@ -1,8 +1,35 @@
-# Pulse — build status (STEP 3: deploy + repo prep)
+# Pulse — build status (STEP 4: homepage 53-bit fix)
 
-**Updated:** 2026-12-07 ~09:45 WAT · **Deadline:** Tue Dec 8, 2026 10pm WAT
+**Updated:** 2026-12-07 ~10:55 WAT · **Deadline:** Tue Dec 8, 2026 10pm WAT
 
-## Deploy + repo status (2026-12-07 ~09:45 WAT)
+## Homepage list crash — FIXED 2026-12-07 ~10:55 WAT
+
+- **Bug (found by live browser verification 10:46–10:50 WAT):** homepage
+  header/hero/footer rendered, but Live markets never loaded — red banner on
+  every attempt: "Couldn't load markets from devnet: Number can only safely
+  store up to 53 bits".
+- **Root cause (proven live, not guessed):** `marketId` is a u64, not a u48.
+  A scan of all devnet markets (`verify/scan-overflow.cjs`) fetched 12,099
+  markets: **1,181 have marketId > 2^53-1** (max 18388394758509701894 at
+  `6inERh8qgVVR6iW4EXWM9fYtVNs4PvWYETJQB9RQEyfJ`), and `BN.toNumber()`
+  throws exactly that error for each. `endTs`, `lastAccrualTs`, `startTs`:
+  0 overflowing. The old `toMarketView` called `m.marketId.toNumber()`
+  inside `fetchAllMarkets().map()`, so one bad market aborted the whole list.
+- **Fix:** `MarketView.id` is now a decimal **string** (exact for every
+  market); `fetchAllMarkets` wraps each market conversion in try/catch and
+  skips/logs the bad one instead of failing the list; detail-page numeric
+  fallback uses `BigInt(raw)` (not `Number()`); keeper matching is by PDA;
+  `KeeperMarketResult.marketId` is a string. `pm-amm-helpers.ts` left
+  verbatim (its `endTs`/`lastAccrualTs` `.toNumber()` calls are timestamps,
+  proven safe); the per-market catch is the guard there.
+- **Verified live against devnet with the fixed code:** `fetchAllMarkets`
+  returns 12,100 views / 1,476 live, 0 thrown; the previously-overflowing
+  market `4473883892827244555` is present; `fetchMarketByPda` works for the
+  max-id market; `fetchMarketById(BigInt)` works for `189129282775224` and
+  for huge ids. `tsc` 0 errors, `npm run build` PASS, prod smoke `/`,
+  `/how-it-works`, `/market/189129282775224`, `/market/6inERh8qgVVR6iW4EXWM9fYtVNs4PvWYETJQB9RQEyfJ`,
+  `/api/keeper/status` all 200. Live-browser list check still owed (parent).
+- **Deploy + repo status (2026-12-07 ~09:45 WAT)**
 
 - **Vercel: NOT deployed yet — blocked on the GitHub repo.** No `pulse`
   project exists. The Vercel connector cannot deploy from local files

@@ -118,7 +118,11 @@ export default function TradePanel({
     try {
       const res = await fetch("/api/keeper", { method: "POST" });
       const body = await res.json();
-      const mine = body.run?.markets?.find((m: { marketId: number }) => m.marketId === view.id);
+      // Match by PDA (canonical): market ids are u64 strings now, and a
+      // numeric === would break for ids > 2^53-1.
+      const mine = body.run?.markets?.find(
+        (m: { pda: string }) => m.pda === view.pda,
+      );
       setKeeperMsg(
         mine
           ? `Keeper: ${mine.action} — ${mine.reason}${mine.signature ? ` (tx ${mine.signature.slice(0, 8)}…)` : ""}`

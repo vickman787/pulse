@@ -29,7 +29,10 @@ export default function MarketPage() {
     let pda: PublicKey | null = null;
     try {
       if (isNumeric) {
-        const row = await fetchMarketById(Number(raw));
+        // BigInt, not Number: market ids are u64 and ~10% of devnet markets
+        // exceed 2^53-1, where Number() would silently lose precision and
+        // derive the wrong PDA.
+        const row = await fetchMarketById(BigInt(raw));
         if (row) {
           loadedRef.current = true;
           setData(row);
@@ -39,7 +42,7 @@ export default function MarketPage() {
         // fetchMarket returned null: verify whether the account really
         // exists before claiming it does not exist (it may just be an
         // RPC hiccup / decode issue on an old-layout market).
-        pda = getReadOnlyClient().marketPda(Number(raw));
+        pda = getReadOnlyClient().marketPda(BigInt(raw));
       } else {
         try {
           pda = new PublicKey(raw);
