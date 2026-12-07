@@ -28,7 +28,7 @@ gitignored). Writes `data/markets.json` — commit that file, the keeper reads i
 
 ## Keeper
 
-`POST /api/keeper` (Vercel Cron every minute, see `vercel.json`) resolves
+`POST /api/keeper` (Vercel Cron daily on Hobby, see `vercel.json`) resolves
 ended markets: reads chain state first, skips already-resolved markets,
 fetches the price from Pyth Hermes (CoinGecko fallback), resolves YES if
 price > target else NO. Needs `PULSE_KEEPER_KEYPAIR` (base58 builder secret)

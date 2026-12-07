@@ -53,7 +53,7 @@
   batched position reads, and trading fns (`buyOutcome`, `sellOutcome`,
   `claimWinnings`, `resolveMarket`, `createMarket`) wired to the burner
   signing client per llms.txt.
-- Keeper: `lib/keeper/` + `POST /api/keeper` (Vercel Cron every minute in
+- Keeper: `lib/keeper/` + `POST /api/keeper` (Vercel Cron daily on Hobby in
   `vercel.json`) + `GET /api/keeper/status`. Chain-state-first, idempotent
   (skips resolved), 60s grace after endTs, Hermes primary + CoinGecko
   fallback, dry-run mode when `PULSE_KEEPER_KEYPAIR` is unset. Manual
@@ -134,3 +134,16 @@ node scripts/seed-markets.cjs
 6. Confirm Hermes vs CoinGecko behaviour from Vercel (see finding above).
 7. Confirm the verifier's live-trade result; clear the `TODO(verify-live)`
    notes once the buy/sell/claim cycle is proven on devnet.
+
+## Deploy fix (2026-12-07 ~09:47 WAT)
+
+- GitHub repo https://github.com/vickman787/pulse live, snapshot commit
+  `45b615c59411ba44f5102b6d502dd1c28beb2d9e` (48 files; `app/favicon.ico`
+  omitted — binary, snapshot push is UTF-8 only).
+- Vercel project `pulse` created + linked (`prj_WMdzscEFASXaJyReHP8bOuZgcWQE`),
+  but its first preview deployment failed: `cron_jobs_limits_reached` —
+  Hobby allows daily crons only, `vercel.json` had `* * * * *`.
+- Fix: cron changed to daily `0 0 * * *` (README/STATUS updated to match).
+  Faster resolution still works via the manual "Resolve now" button or an
+  external cron hitting `POST /api/keeper`; Vercel Cron alone only runs
+  once a day on Hobby.
