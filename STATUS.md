@@ -29,6 +29,16 @@
   for huge ids. `tsc` 0 errors, `npm run build` PASS, prod smoke `/`,
   `/how-it-works`, `/market/189129282775224`, `/market/6inERh8qgVVR6iW4EXWM9fYtVNs4PvWYETJQB9RQEyfJ`,
   `/api/keeper/status` all 200. Live-browser list check still owed (parent).
+- **Pushed + deployed 2026-12-07 ~11:05 WAT:** commit
+  `6ef059ea6c24fd291779ddcfcff76b81b86855c9` on main (50 paths; per-path blob
+  check clean — 42 in sync, 7 changed with remote untouched since their sync
+  base, 1 new file; `app/favicon.ico` omitted, binary). Vercel auto-deploy
+  `dpl_4JqvBZtiKsae1tUMD7xSdLFndfQB` READY from that commit; live curl `/`,
+  `/how-it-works`, `/market/189129282775224`,
+  `/market/6inERh8qgVVR6iW4EXWM9fYtVNs4PvWYETJQB9RQEyfJ`,
+  `/api/keeper/status` all 200. GitHub read-back at the new head confirms
+  the string-id fix is in the deployed code. Curl only proves the shell —
+  a live-browser homepage list check is still owed.
 - **Deploy + repo status (2026-12-07 ~09:45 WAT)**
 
 - **Vercel: NOT deployed yet — blocked on the GitHub repo.** No `pulse`
