@@ -57,11 +57,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {error && (
+      {error && markets === null && (
         <div className="mt-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
           Couldn&apos;t load markets from devnet: {error}{" "}
           <button onClick={load} className="font-bold underline">Retry</button>
-          <span className="text-red-300/70"> (public devnet RPC rate-limits — wait a few seconds and retry)</span>
+          <span className="text-red-300/70"> (devnet RPC hiccup — wait a few seconds and retry)</span>
+        </div>
+      )}
+
+      {error && markets !== null && (
+        <div className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200/90">
+          Refresh failed ({error}) — showing the last good data
+          {updatedAt && <> from {updatedAt.toLocaleTimeString()}</>}. Retrying
+          automatically.{" "}
+          <button onClick={load} className="font-bold underline">Retry now</button>
         </div>
       )}
 
