@@ -9,6 +9,10 @@ export default function HomePage() {
   const [markets, setMarkets] = useState<MarketView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  // Only render the first 60 live cards: the full list is 1,500+ cards and
+  // re-rendering all of it every 20s is what makes the page feel like it
+  // hangs on a phone. "Show more" loads the next 60.
+  const [visibleLive, setVisibleLive] = useState(60);
   // First load has nothing to show, so a transient fetch failure must not
   // leave a red screen until the next 20s poll: retry after 3s, up to 4 times.
   const marketsRef = useRef<MarketView[] | null>(null);
@@ -120,10 +124,18 @@ export default function HomePage() {
             )}
           </div>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {live.map((m) => (
+            {live.slice(0, visibleLive).map((m) => (
               <MarketCard key={m.pda} market={m} />
             ))}
           </div>
+          {visibleLive < live.length && (
+            <button
+              onClick={() => setVisibleLive((v) => v + 60)}
+              className="mt-4 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-bold text-zinc-200 hover:border-lime-400/60 hover:text-lime-300"
+            >
+              Show more ({live.length - visibleLive} more live markets)
+            </button>
+          )}
         </>
       )}
 
@@ -133,7 +145,7 @@ export default function HomePage() {
             Ended &amp; resolved <span className="text-zinc-500">({closed.length})</span>
           </h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {closed.map((m) => (
+            {closed.slice(0, 20).map((m) => (
               <MarketCard key={m.pda} market={m} />
             ))}
           </div>
