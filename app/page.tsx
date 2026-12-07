@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
 import { BUILDER_PUBKEY, POLL_MS } from "@/lib/pm-amm/constants";
 import MarketCard from "@/components/MarketCard";
@@ -59,20 +60,53 @@ export default function HomePage() {
   const live = markets?.filter((m) => !m.resolved && !m.expired) ?? [];
   const closed = markets?.filter((m) => m.resolved || m.expired) ?? [];
   // Pulse's own seeded markets, pinned at the top: among ~1,700 live devnet
-  // markets they are invisible in the general list (buried by sort order —
+  // markets they are invisible in the general list (buried by sort order,
   // the phone check found only 1 of 8 in the first 120 cards). The resolved
   // demos stay visible too, as proof the keeper resolves and pays out.
   const pulseLive = live.filter((m) => m.authority === BUILDER_PUBKEY);
   const pulseClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY);
   const otherLive = live.filter((m) => m.authority !== BUILDER_PUBKEY);
-  // The general "Ended & resolved" list excludes Pulse's own markets — they
+  // The general "Ended & resolved" list excludes Pulse's own markets, they
   // already have their own Resolved group above; no duplicates.
   const otherClosed = closed.filter((m) => m.authority !== BUILDER_PUBKEY);
 
   return (
     <div>
+      {/* Hero: plain type, two actions, and a compact stat row. The stats
+          come from the fetched markets only, so the row renders once the
+          first load lands, never with made-up numbers. */}
+      <section aria-label="About Pulse" className="pb-7 pt-6 sm:pt-10">
+        <h1 className="max-w-xl text-[34px] font-extrabold leading-[1.12] tracking-tight text-ink sm:text-5xl">
+          Trade what happens next.
+        </h1>
+        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-body">
+          Short crypto price markets on Solana. Resolved automatically by Pyth, no waiting on a judge.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          <a
+            href="#pulse-markets"
+            className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-black transition-colors duration-150 hover:bg-zinc-200 active:scale-[0.98]"
+          >
+            Browse markets
+          </a>
+          <Link
+            href="/how-it-works"
+            className="inline-flex min-h-11 items-center rounded-lg border border-zinc-600 bg-transparent px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-surface active:scale-[0.98]"
+          >
+            How it works
+          </Link>
+        </div>
+        {markets !== null && (
+          <p className="mt-5 text-xs tabular-nums text-muted">
+            <span className="font-semibold text-body">{pulseLive.length}</span> Pulse markets live ·{" "}
+            <span className="font-semibold text-body">{live.length.toLocaleString()}</span> live markets ·{" "}
+            <span className="font-semibold text-body">{closed.length.toLocaleString()}</span> resolved
+          </p>
+        )}
+      </section>
+
       {/* Slim spot-price ticker: one quiet line, no panel. Renders nothing
-          while loading or on failure — never fake numbers. */}
+          while loading or on failure, never fake numbers. */}
       <SpotPrices />
 
       {error && markets === null && (
@@ -82,7 +116,7 @@ export default function HomePage() {
         >
           Couldn&apos;t load markets from devnet: {error}{" "}
           <button onClick={load} className="min-h-11 rounded-lg px-2 font-bold underline">Retry</button>
-          <span className="text-red-300/70"> (devnet RPC hiccup — wait a few seconds and retry)</span>
+          <span className="text-red-300/70"> (devnet RPC hiccup, wait a few seconds and retry)</span>
         </div>
       )}
 
@@ -91,7 +125,7 @@ export default function HomePage() {
           aria-live="polite"
           className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200/90"
         >
-          Refresh failed ({error}) — showing the last good data
+          Refresh failed ({error}), showing the last good data
           {updatedAt && <> from {updatedAt.toLocaleTimeString()}</>}. Retrying
           automatically.{" "}
           <button onClick={load} className="min-h-8 rounded-lg px-1 font-bold underline">Retry now</button>
@@ -111,14 +145,14 @@ export default function HomePage() {
           <p className="text-base font-bold">No markets on devnet yet</p>
           <p className="mt-1 text-sm text-muted">
             The seed script hasn&apos;t run yet. Markets are created with{" "}
-            <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">node scripts/seed-markets.cjs</code>{" "}
-            — see STATUS.md.
+            <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">node scripts/seed-markets.cjs</code>
+            , see STATUS.md.
           </p>
         </div>
       )}
 
       {(pulseLive.length > 0 || pulseClosed.length > 0) && (
-        <section aria-label="Pulse markets" className="mt-2">
+        <section aria-label="Pulse markets" id="pulse-markets" className="mt-2 scroll-mt-20">
           <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
             <h2 className="text-sm font-bold text-ink">
               Pulse markets{" "}

@@ -141,13 +141,3 @@ export function WalletIcon({ className }: IconProps) {
     </Base>
   );
 }
-
-/** The Pulse mark: ring + filled dot — the same mark as the favicon. */
-export function PulseMarkIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2.25" />
-      <circle cx="12" cy="12" r="3.25" fill="currentColor" />
-    </svg>
-  );
-}

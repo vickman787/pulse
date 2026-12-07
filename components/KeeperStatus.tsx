@@ -47,13 +47,13 @@ export default function KeeperStatus() {
   };
 
   return (
-    <div className="rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-black">Keeper status</h2>
+        <h2 className="text-lg font-extrabold">Keeper status</h2>
         <button
           onClick={runNow}
           disabled={running}
-          className="min-h-11 rounded-lg bg-volt px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-lime-300 disabled:opacity-50 active:scale-[0.98]"
+          className="min-h-11 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-zinc-200 disabled:opacity-50 active:scale-[0.98]"
         >
           {running ? "Running…" : "Run keeper now"}
         </button>
@@ -67,8 +67,8 @@ export default function KeeperStatus() {
         <div className="mt-3 space-y-2 text-sm">
           <p>
             <span className="text-muted">Signing key configured: </span>
-            <span className={status.keeperConfigured ? "font-bold text-volt" : "font-bold text-amber-300"}>
-              {status.keeperConfigured ? "yes — keeper can resolve on-chain" : "no — runs are dry-runs (reports only)"}
+            <span className={status.keeperConfigured ? "font-bold text-emerald-400" : "font-bold text-amber-300"}>
+              {status.keeperConfigured ? "yes, keeper can resolve on-chain" : "no, runs are dry-runs (reports only)"}
             </span>
           </p>
           {status.lastRun ? (

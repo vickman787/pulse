@@ -62,7 +62,7 @@ export default function SpotPrices() {
   return (
     <div
       aria-label="Live spot prices"
-      className="flex items-center gap-5 overflow-x-auto whitespace-nowrap border-b border-line py-2.5 text-xs"
+      className="flex items-center gap-5 overflow-x-auto whitespace-nowrap border-y border-line py-2.5 text-xs"
     >
       {COINS.map((c) => {
         const s = spots[c.symbol];

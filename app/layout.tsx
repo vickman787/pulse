@@ -5,7 +5,7 @@ import "./globals.css";
 import "@solana/wallet-adapter-react-ui/styles.css";
 import ConnectWalletButton from "@/components/ConnectWalletButton";
 import SolanaWalletProvider from "@/components/SolanaWalletProvider";
-import { ArrowUpRightIcon, PulseMarkIcon } from "@/components/icons";
+import { ArrowUpRightIcon } from "@/components/icons";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pulse — Crypto price prediction markets on Solana devnet",
+  title: "Pulse, crypto price prediction markets on Solana devnet",
   description:
     "Short-duration crypto price prediction markets, auto-resolved by a Pyth keeper. Built on pm-AMM, Solana devnet only.",
 };
@@ -26,25 +26,22 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#070907] text-ink">
+      <body className="min-h-full flex flex-col bg-[#09090b] text-ink">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-volt focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-black"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-black"
         >
           Skip to main content
         </a>
         <SolanaWalletProvider>
-        <header className="sticky top-0 z-40 border-b border-line bg-[#070907]/90 backdrop-blur">
+        <header className="sticky top-0 z-40 border-b border-line bg-[#09090b]/90 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
             <Link href="/" className="flex min-h-11 items-center gap-2 rounded-lg" aria-label="Pulse home">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-volt text-black shadow-card">
-                <PulseMarkIcon className="h-5 w-5" />
-              </span>
               <span className="text-xl font-black tracking-tight">
-                PULSE<span className="text-volt">.</span>
+                PULSE<span className="text-muted">.</span>
               </span>
             </Link>
-            <nav className="flex items-center gap-1 text-sm font-semibold" aria-label="Primary">
+            <nav className="hidden min-[521px]:flex items-center gap-1 text-sm font-semibold" aria-label="Primary">
               <Link
                 href="/"
                 className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"

@@ -25,7 +25,7 @@ export default function MarketError({
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           onClick={reset}
-          className="min-h-11 rounded-xl bg-volt px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-lime-300 active:scale-[0.98]"
+          className="min-h-11 rounded-xl bg-white px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-zinc-200 active:scale-[0.98]"
         >
           Try again
         </button>

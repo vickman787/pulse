@@ -6,10 +6,10 @@ import { formatPct, formatTimeLeft, formatUsd } from "@/lib/format";
 import { ArrowRightIcon, ClockIcon, DropletIcon } from "@/components/icons";
 
 /**
- * Dense market row (Polymarket-style): the list is the product, so each
- * market is one quiet row separated by a hairline — not a card. Lime is
- * reserved for the YES price and the YES bar segment only; the status is a
- * neutral gray label with a small dot, never a colored pill.
+ * Dense market row: the list is the product, so each market is one quiet
+ * row separated by a hairline, not a card. Color is reserved for the YES/NO
+ * prices and the split bar only; the status is a neutral gray label with a
+ * small dot, never a colored pill.
  */
 export default function MarketCard({ market }: { market: MarketView }) {
   const yesPct = market.yesPrice * 100;
@@ -27,7 +27,7 @@ export default function MarketCard({ market }: { market: MarketView }) {
       // and re-deriving the PDA from them is an extra failure mode. The
       // detail page also accepts a numeric id as a fallback.
       href={`/market/${market.pda}`}
-      aria-label={`${market.name} — YES ${formatPct(market.yesPrice)}, NO ${formatPct(1 - market.yesPrice)}${status ? `, ${status.toLowerCase()}` : ", live"}`}
+      aria-label={`${market.name}, YES ${formatPct(market.yesPrice)}, NO ${formatPct(1 - market.yesPrice)}${status ? `, ${status.toLowerCase()}` : ", live"}`}
       className="group block border-b border-line px-1 py-3 transition-colors duration-150 hover:bg-surface active:bg-surface-raised sm:px-2"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -60,13 +60,13 @@ export default function MarketCard({ market }: { market: MarketView }) {
           <div className="flex items-baseline gap-3">
             <span className="inline-flex items-baseline gap-1.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Yes</span>
-              <span className="font-mono text-lg font-bold tabular-nums text-volt">
+              <span className="font-mono text-lg font-bold tabular-nums text-emerald-400">
                 {formatPct(market.yesPrice)}
               </span>
             </span>
             <span className="inline-flex items-baseline gap-1.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">No</span>
-              <span className="font-mono text-lg font-bold tabular-nums text-rose-300">
+              <span className="font-mono text-lg font-bold tabular-nums text-rose-400">
                 {formatPct(1 - market.yesPrice)}
               </span>
             </span>
@@ -78,12 +78,13 @@ export default function MarketCard({ market }: { market: MarketView }) {
         </div>
       </div>
 
-      {/* Thin YES/NO split bar: volt YES segment, neutral remainder. */}
-      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden="true">
+      {/* Thin YES/NO split bar: emerald YES segment, rose NO segment. */}
+      <div className="mt-2.5 flex h-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden="true">
         <div
-          className="h-full bg-volt transition-[width] duration-300 ease-out"
+          className="h-full bg-emerald-400 transition-[width] duration-300 ease-out"
           style={{ width: `${yesPct}%` }}
         />
+        <div className="h-full flex-1 bg-rose-400" />
       </div>
     </Link>
   );
