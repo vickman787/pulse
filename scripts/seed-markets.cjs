@@ -4,8 +4,14 @@
  *   node scripts/seed-markets.cjs            # seed all 8 markets
  *   node scripts/seed-markets.cjs --force     # seed even if data/markets.json exists
  *
- * DO NOT RUN YET — the coordinator runs this after the live devnet trade is
- * verified. It spends real devnet SOL + mUSDC from the builder keypair.
+ * Live devnet trade was verified 2026-12-07 ~19:35 WAT (createMarket +
+ * swap usdcToYes both finalized; see verify/PROOF.md), so seeding is GO.
+ * It spends real devnet SOL + mUSDC from the builder keypair.
+ *
+ * NOTE: sends via sendRawTransaction + HTTP polling, NOT the SDK's send.*
+ * wrappers — this VM's websocket to the public devnet RPC is broken
+ * (TLS EPROTO), so websocket-based confirmation throws "not confirmed"
+ * even when the tx lands finalized.
  *
  * Builder keypair: verify-seed/builder-keypair.json (generated on first run
  * if missing; DEVNET ONLY, gitignored — never commit it, never fund it with
@@ -16,7 +22,7 @@
  *     -d '{"wallet":"<BUILDER_PUBKEY>"}'        # 1,000 mUSDC + SOL, 1/hour
  *   solana airdrop 1 <BUILDER_PUBKEY> --url devnet   # extra SOL if needed
  *
- * Needs ~0.35 SOL (8 markets x ~0.04) + 400 mUSDC (8 x 50 liquidity).
+ * Needs ~0.25 SOL (8 markets x ~0.028, measured 2026-12-07) + 400 mUSDC (8 x 50 liquidity).
  *
  * Markets (targets set from live prices on 2026-12-07 ~07:15 WAT:
  * BTC $47,949 · SOL $61.55 · ETH $1,487.19 — CoinGecko):
@@ -32,9 +38,9 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { Connection, Keypair, PublicKey } = require("@solana/web3.js");
+const { Connection, Keypair, PublicKey, Transaction, ComputeBudgetProgram } = require("@solana/web3.js");
 const { AnchorProvider, Wallet } = require("@anchor-lang/core");
-const { PmAmmClient } = require("@pm-amm/sdk");
+const { PmAmmClient, randomU48, CU } = require("@pm-amm/sdk");
 
 const PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 const MUSDC_MINT = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
@@ -61,6 +67,30 @@ const MARKETS = [
   { name: "DEMO: BTC above $48,000 in 10 min?", asset: "BTC", target: 48000, durationSecs: 600 },
   { name: "DEMO: SOL above $62 in 15 min?", asset: "SOL", target: 62, durationSecs: 900 },
 ];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// HTTP-poll confirmation: this VM's websocket to the public devnet RPC is
+// broken (TLS EPROTO), so the SDK's send.* wrappers (websocket-based confirm)
+// throw "not confirmed in 30s" even when the tx lands finalized. Send with
+// sendRawTransaction (pure HTTP) and poll getTransaction instead.
+async function confirmTx(conn, sig, label) {
+  for (let i = 0; i < 10; i++) {
+    try {
+      const tx = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+      if (tx) {
+        if (tx.meta && tx.meta.err) throw new Error(`${label} tx FAILED onchain: ${JSON.stringify(tx.meta.err)}`);
+        console.log(`   verified ${label}: slot ${tx.slot}, err=null`);
+        return tx;
+      }
+    } catch (e) {
+      if (e.message.includes("FAILED onchain")) throw e;
+      console.log(`   getTransaction ${label} attempt ${i + 1} failed (${e.message.split("\n")[0]}), retrying…`);
+    }
+    await sleep(4000);
+  }
+  throw new Error(`${label} tx ${sig} not found after retries`);
+}
 
 function loadOrCreateKeypair() {
   if (fs.existsSync(KEYPAIR_FILE)) {
@@ -94,16 +124,18 @@ async function main() {
   const provider = new AnchorProvider(connection, new Wallet(kp), { commitment: "confirmed" });
   const client = PmAmmClient.fromProvider(provider, PROGRAM_ID, MUSDC_MINT);
 
-  // Balance pre-flight: 8 markets need ~0.35 SOL + 400 mUSDC.
-  const { getAssociatedTokenAddress } = require("@solana/spl-token");
-  const ata = getAssociatedTokenAddress(MUSDC_MINT, kp.publicKey);
+  // Balance pre-flight: 8 markets need ~0.25 SOL (measured ~0.028/market) + 400 mUSDC.
+  // NOTE: getAssociatedTokenAddress is ASYNC (returns a Promise) — use the
+  // Sync variant, or the balance read silently resolves to 0 via the catch.
+  const { getAssociatedTokenAddressSync } = require("@solana/spl-token");
+  const ata = getAssociatedTokenAddressSync(MUSDC_MINT, kp.publicKey);
   const [lamports, usdc] = await Promise.all([
     connection.getBalance(kp.publicKey),
     connection.getTokenAccountBalance(ata).then((b) => Number(b.value.uiAmount ?? 0)).catch(() => 0),
   ]);
   console.log(`Balances: ${(lamports / 1e9).toFixed(3)} SOL, ${usdc} mUSDC`);
-  if (lamports / 1e9 < 0.5 || usdc < 400) {
-    console.log("INSUFFICIENT FUNDS — need >= 0.5 SOL and >= 400 mUSDC.");
+  if (lamports / 1e9 < 0.25 || usdc < 400) {
+    console.log("INSUFFICIENT FUNDS — need >= 0.25 SOL and >= 400 mUSDC.");
     console.log(`  curl -X POST ${FAUCET_URL} -H 'content-type: application/json' -d '{"wallet":"${kp.publicKey.toBase58()}"}'`);
     console.log(`  solana airdrop 1 ${kp.publicKey.toBase58()} --url devnet`);
     process.exit(1);
@@ -120,24 +152,50 @@ async function main() {
       console.log(`SKIP (already past end): ${m.name}`);
       continue;
     }
-    const { marketId, marketPda, signature } = await client.send.createMarket({
-      name: m.name,
-      durationSecs,
-      initialPriceBps: 5000,
-      depositUsdc: 50,
-    });
+    // Same steps as client.send.createMarket, but sent via sendRawTransaction
+    // + HTTP polling (see confirmTx above) — the SDK's sendIxs confirms via
+    // websocket, which is broken from this VM.
+    const marketId = randomU48();
+    const marketPda = client.marketPda(marketId);
     const endTs = nowSecs + durationSecs;
+    // CU.HEAVY (1.4M) — the SDK's budget for the combined initialize +
+    // deposit tx. 400k (CU.DEFAULT) is NOT enough: InitializeMarket alone
+    // takes ~117k and DepositLiquidity needs ~283k more.
+    const ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: CU.HEAVY })];
+    ixs.push(
+      await client.ix.initializeMarket({
+        authority: kp.publicKey,
+        marketId,
+        endTs,
+        name: m.name,
+        initialPriceBps: 5000,
+      }),
+    );
+    ixs.push(
+      await client.ix.depositLiquidity({
+        signer: kp.publicKey,
+        market: marketPda,
+        amount: 50_000_000, // 50 mUSDC, raw micro-units (6 decimals)
+      }),
+    );
+    const tx = new Transaction().add(...ixs);
+    tx.feePayer = kp.publicKey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+    tx.sign(kp);
+    const signature = await connection.sendRawTransaction(tx.serialize());
+    await confirmTx(connection, signature, m.name);
     manifest.push({
-      marketId,
-      pda: marketPda,
+      marketId: String(marketId),
+      pda: marketPda.toBase58(),
       name: m.name,
       asset: m.asset,
       target: m.target,
       endTs,
       createdAt: new Date().toISOString(),
+      signature,
     });
-    console.log(`OK #${marketId} ${m.name} -> ${marketPda} (${signature.slice(0, 12)}...)`);
-    console.log(`   https://pm-amm-devnet.vercel.app/market/${marketId} (reference app)`);
+    console.log(`OK #${marketId} ${m.name} -> ${marketPda.toBase58()} (${signature.slice(0, 12)}...)`);
+    console.log(`   https://explorer.solana.com/tx/${signature}?cluster=devnet`);
     await new Promise((r) => setTimeout(r, 1500)); // don't hammer the public RPC
   }
 

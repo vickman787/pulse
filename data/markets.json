@@ -1,0 +1,82 @@
+[
+  {
+    "marketId": "211510010619024",
+    "pda": "Dkihu3WBbA7mT9Pd6T1ZBkEq2yxCtaQjSAuc9GhCrCy8",
+    "name": "BTC above $50,000 by Fri Dec 11?",
+    "asset": "BTC",
+    "target": 50000,
+    "endTs": 1797029940,
+    "createdAt": "2026-12-07T18:49:19.697Z",
+    "signature": "4c3gFVfurHJ987TMstydp2iGZLQen2yRB2vjKfoaNrzjnnaBXhv9NAH6rzG4fTLfu7cbs3QoVwwmSwuJ8aYXQy7q"
+  },
+  {
+    "marketId": "257252441105537",
+    "pda": "GidufctAWn4BnYfYbG8coPzJmNj1qqH15AgXFL7JNnYH",
+    "name": "SOL above $65 by Fri Dec 11?",
+    "asset": "SOL",
+    "target": 65,
+    "endTs": 1797029940,
+    "createdAt": "2026-12-07T18:49:26.340Z",
+    "signature": "3zDxnKfqp5DNAvFTmUvastaWqrXb8ngtJtA2FirMrrHisDHQvQbE1AS1Hjrz1HuPf6gZCp7FLSLkqKgrgkjVY5sE"
+  },
+  {
+    "marketId": "208964199285972",
+    "pda": "ChwiHpNfVcMZH5HuxpABR1WZmhSQRHVczEvQ5tk5gzjQ",
+    "name": "ETH above $1,600 by Fri Dec 11?",
+    "asset": "ETH",
+    "target": 1600,
+    "endTs": 1797029940,
+    "createdAt": "2026-12-07T18:49:32.696Z",
+    "signature": "5wDxXdZD8qtwmXLH4wE8z5cPk5UqvmfsZ9TfPJmXLd5bYTcPWymvixCQTEwU7WCxMY3bAko2qAWuDBNjm6DJfQY6"
+  },
+  {
+    "marketId": "140704366763101",
+    "pda": "DyNDZ5nXzzVM954M4BgcGXXQ5vRsp7fJK2r9494YieY8",
+    "name": "BTC above $49,000 in 24h?",
+    "asset": "BTC",
+    "target": 49000,
+    "endTs": 1796755754,
+    "createdAt": "2026-12-07T18:49:39.274Z",
+    "signature": "5KUYiGQtDt65dUF5wAbrcqyrYFkKyxVHZBmguLVuS3NxvUR8W5SenijdRGKGtP9tfasR3Qkq9r9BrkEbc75jX6RG"
+  },
+  {
+    "marketId": "51086451675530",
+    "pda": "FpKSJ8dbpYSJuM7BDcK4Yu5BmLwnHTV6gVt6n2c3xFHr",
+    "name": "SOL above $64 in 24h?",
+    "asset": "SOL",
+    "target": 64,
+    "endTs": 1796755754,
+    "createdAt": "2026-12-07T18:49:45.815Z",
+    "signature": "4UDMBn6sQo47jMDGCFyoPRc1cVTtQFnzQ17qYesMKU2zazpev5fLZtfcVkNJwzJQvApbuKgNhL6B5LRfbjoZXZew"
+  },
+  {
+    "marketId": "46417202105130",
+    "pda": "4aN56wBvH8fJZktvFPYaNqjZE2SQ7RyGDw78CC2EfEgn",
+    "name": "ETH above $1,550 in 24h?",
+    "asset": "ETH",
+    "target": 1550,
+    "endTs": 1796755754,
+    "createdAt": "2026-12-07T18:49:52.519Z",
+    "signature": "3PAhp7UithwPd6VuT67kaYoouigofvEHhaXBv9n7RXaSVvM8iPPL423xQgKmQt2reke2oUP3Q8AquWZLMvNvA4Lq"
+  },
+  {
+    "marketId": "90623744866014",
+    "pda": "8pTCsLE6RT1a3soPv6WWvgHTdDkVnLPydhFRqZM9UGu7",
+    "name": "DEMO: BTC above $48,000 in 10 min?",
+    "asset": "BTC",
+    "target": 48000,
+    "endTs": 1796669954,
+    "createdAt": "2026-12-07T18:49:58.956Z",
+    "signature": "6RohGbmb5bSijxxqdW4zhwiwiFTesmCWw5Pm1ncudx4uD2rz8PLZoAgoj3dGB1muMXx4FjvKG5zPMQxBdk8YB2y"
+  },
+  {
+    "marketId": "10611530821367",
+    "pda": "CH8tWLQNx12HMY4BJ19CdKP86mDFp38WTP9YETkaKv45",
+    "name": "DEMO: SOL above $62 in 15 min?",
+    "asset": "SOL",
+    "target": 62,
+    "endTs": 1796670254,
+    "createdAt": "2026-12-07T18:50:05.483Z",
+    "signature": "5VanPfiovNZnHJhjKHwrmWniei93a2pJ1A4hktJ6owmNXp3nuHaoHTmuf3Eqt5jKR6e5eNtEi34K8ArRAjxgWAwu"
+  }
+]
