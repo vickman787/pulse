@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import type { MarketAccount } from "@pm-amm/sdk";
-import { useBurnerWallet } from "@/lib/pm-amm/useBurnerWallet";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { useActiveWallet } from "@/lib/pm-amm/useActiveWallet";
 import {
   buyOutcome,
   claimWinnings,
@@ -14,7 +15,7 @@ import {
   type Position,
 } from "@/lib/pm-amm/client";
 import { minOutput, quoteSwap } from "@/lib/pm-amm/pm-amm-helpers";
-import { formatPct, formatUsd } from "@/lib/format";
+import { formatPct, formatUsd, shortAddress } from "@/lib/format";
 
 const PRESETS = [1, 5, 10, 25];
 
@@ -27,9 +28,12 @@ export default function TradePanel({
   account: MarketAccount;
   onTraded: () => void;
 }) {
-  const { publicKey, client, balances, status, refresh } = useBurnerWallet({
+  // Active wallet: a connected Phantom/Solflare wallet signs trades when one
+  // is connected; otherwise the auto-created burner wallet (same as before).
+  const { publicKey, client, balances, status, source, refresh } = useActiveWallet({
     storageKey: "pulse-burner",
   });
+  const { setVisible: openWalletModal } = useWalletModal();
   const [tab, setTab] = useState<"buy" | "sell">("buy");
   const [side, setSide] = useState<"yes" | "no">("yes");
   const [amount, setAmount] = useState("5");
@@ -249,6 +253,22 @@ export default function TradePanel({
                 ? `Buy ${side.toUpperCase()} — ${amountNum || "—"} mUSDC`
                 : `Sell ${amountNum || "—"} ${side.toUpperCase()}`}
       </button>
+
+      {/* No usable wallet yet (e.g. faucet capped the burner): offer a real wallet. */}
+      {!walletReady && (
+        <button
+          onClick={() => openWalletModal(true)}
+          className="mt-2 w-full rounded-xl border border-lime-400/60 py-2.5 text-sm font-bold text-lime-300 hover:bg-lime-400/10"
+        >
+          Connect Wallet — trade with Phantom / Solflare instead
+        </button>
+      )}
+      {walletReady && publicKey && (
+        <p className="mt-2 text-center text-[11px] text-zinc-500">
+          Signing with {source === "connected" ? "connected wallet" : "burner wallet"} ·{" "}
+          <span className="font-mono">{shortAddress(publicKey.toBase58())}</span>
+        </p>
+      )}
 
       {message && (
         <div

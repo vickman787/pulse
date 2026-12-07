@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import "@solana/wallet-adapter-react-ui/styles.css";
 import BurnerWallet from "@/components/BurnerWallet";
+import ConnectWalletButton from "@/components/ConnectWalletButton";
+import SolanaWalletProvider from "@/components/SolanaWalletProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#070907] text-zinc-100">
+        <SolanaWalletProvider>
         <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#070907]/90 backdrop-blur">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
             <Link href="/" className="flex items-center gap-2">
@@ -45,7 +49,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 How it works
               </Link>
             </nav>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <ConnectWalletButton />
               <BurnerWallet />
             </div>
           </div>
@@ -68,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </a>
           </div>
         </footer>
+        </SolanaWalletProvider>
       </body>
     </html>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useWallet } from "@solana/wallet-adapter-react";
 import { useBurnerWallet } from "@/lib/pm-amm/useBurnerWallet";
 import { ensureFunded } from "@/lib/pm-amm/burner";
 import { shortAddress } from "@/lib/format";
@@ -9,10 +10,15 @@ import { shortAddress } from "@/lib/format";
  * Header wallet chip: auto-creates a browser burner keypair on first visit,
  * auto-funds it via the pm-AMM faucet (1,000 mUSDC + devnet SOL), shows
  * balances. DEVNET ONLY — the key lives in localStorage.
+ *
+ * When a real wallet (Phantom/Solflare) is connected, the burner stands by:
+ * trades sign with the connected wallet, so a faucet error on the burner is
+ * shown as a muted note instead of the red error pill.
  */
 export default function BurnerWallet() {
   const { publicKey, connection, balances, status, error, refresh, exportKey, reset } =
     useBurnerWallet({ storageKey: "pulse-burner" });
+  const { connected: realWalletConnected } = useWallet();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -50,13 +56,22 @@ export default function BurnerWallet() {
           {status === "loading" ? "Creating wallet…" : "Funding wallet…"}
         </span>
       ) : status === "error" ? (
-        <button
-          onClick={() => window.location.reload()}
-          className="rounded-full bg-red-500/15 border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-300"
-          title={error ?? "wallet error"}
-        >
-          Wallet error — retry
-        </button>
+        realWalletConnected ? (
+          <span
+            className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-500"
+            title={`Burner on standby (faucet: ${error ?? "unavailable"}) — trading uses your connected wallet.`}
+          >
+            Burner on standby
+          </span>
+        ) : (
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-full bg-red-500/15 border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-300"
+            title={error ?? "wallet error"}
+          >
+            Wallet error — retry
+          </button>
+        )
       ) : (
         <div className="relative">
           <button
