@@ -6,7 +6,7 @@
 
 - Free Helius account: project Stagrapid, Free 1M credits/mo, signup cozyfabulous@gmail.com (GitHub OAuth first failed "Authentication failed" — GitHub email was private; user fixed it on his PC Chrome and logged in there).
 - API key verified live: devnet `getHealth` → ok, `getVersion` solana-core 4.5.0-rc.1. Builder wallet still 0 SOL (no manual drip yet).
-- **Brady (@bradyowen) messaged on Telegram 16:29 WAT** asking for the free 1-month Developer upgrade (10M credits/mo) for hackathon participants. No reply yet (message sent, not read as of 16:30 WAT).
+- **Brady (@bradyowen) replied on Telegram 16:32 WAT** (message read, double checkmarks): he did not upgrade it himself — he gave **coupon code `PAPMH26-F2X7Z0D8`** to apply at checkout when upgrading from the Helius dashboard. **Upgrade NOT yet applied as of 16:40 WAT** — user to apply the coupon in his PC Chrome dashboard (cloud browser cannot log into Helius).
 - Code now reads `NEXT_PUBLIC_SOLANA_RPC_URL` (lib/pm-amm/constants.ts, lib/pm-amm/burner.ts, scripts/seed-markets.cjs; falls back to public devnet RPC when unset). `tsc` 0 errors, `npm run build` PASS. **Pushed to GitHub 2026-12-07 ~16:35 WAT, commit `19000178`** (blob check clean, 4 paths). **Vercel env var NOT yet set** — set `NEXT_PUBLIC_SOLANA_RPC_URL` to the Helius devnet RPC URL in Vercel (Production) and redeploy; until then the live site still uses the public devnet RPC.
 
 ## Homepage list crash — FIXED 2026-12-07 ~10:55 WAT
