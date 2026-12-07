@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
-import { POLL_MS } from "@/lib/pm-amm/constants";
+import { BUILDER_PUBKEY, POLL_MS } from "@/lib/pm-amm/constants";
 import MarketCard from "@/components/MarketCard";
 
 export default function HomePage() {
@@ -57,6 +57,13 @@ export default function HomePage() {
 
   const live = markets?.filter((m) => !m.resolved && !m.expired) ?? [];
   const closed = markets?.filter((m) => m.resolved || m.expired) ?? [];
+  // Pulse's own seeded markets, pinned at the top: among ~1,700 live devnet
+  // markets they are invisible in the general list (buried by sort order —
+  // the phone check found only 1 of 8 in the first 120 cards). The resolved
+  // demos stay visible too, as proof the keeper resolves and pays out.
+  const pulseLive = live.filter((m) => m.authority === BUILDER_PUBKEY);
+  const pulseClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY);
+  const otherLive = live.filter((m) => m.authority !== BUILDER_PUBKEY);
 
   return (
     <div>
@@ -118,11 +125,39 @@ export default function HomePage() {
         </div>
       )}
 
-      {live.length > 0 && (
+      {(pulseLive.length > 0 || pulseClosed.length > 0) && (
         <>
           <div className="mt-8 flex items-baseline justify-between">
             <h2 className="text-lg font-black">
-              Live markets <span className="text-lime-400">({live.length})</span>
+              Pulse markets <span className="text-lime-400">({pulseLive.length} live)</span>
+            </h2>
+            <span className="text-xs text-zinc-500">created by Pulse · Pyth-resolved</span>
+          </div>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {pulseLive.map((m) => (
+              <MarketCard key={m.pda} market={m} />
+            ))}
+          </div>
+          {pulseClosed.length > 0 && (
+            <>
+              <p className="mt-4 text-xs font-bold uppercase tracking-[0.15em] text-zinc-400">
+                Resolved by the keeper
+              </p>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                {pulseClosed.map((m) => (
+                  <MarketCard key={m.pda} market={m} />
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {otherLive.length > 0 && (
+        <>
+          <div className="mt-8 flex items-baseline justify-between">
+            <h2 className="text-lg font-black">
+              Live markets <span className="text-lime-400">({otherLive.length})</span>
             </h2>
             {updatedAt && (
               <span className="text-xs text-zinc-500">
@@ -131,16 +166,16 @@ export default function HomePage() {
             )}
           </div>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {live.slice(0, visibleLive).map((m) => (
+            {otherLive.slice(0, visibleLive).map((m) => (
               <MarketCard key={m.pda} market={m} />
             ))}
           </div>
-          {visibleLive < live.length && (
+          {visibleLive < otherLive.length && (
             <button
               onClick={() => setVisibleLive((v) => v + 60)}
               className="mt-4 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-bold text-zinc-200 hover:border-lime-400/60 hover:text-lime-300"
             >
-              Show more ({live.length - visibleLive} more live markets)
+              Show more ({otherLive.length - visibleLive} more live markets)
             </button>
           )}
         </>

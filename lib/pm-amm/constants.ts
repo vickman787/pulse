@@ -24,6 +24,12 @@ export const RPC_URL =
  * call (domain allowlist, credits, outage). Same chain, same data. */
 export const PUBLIC_RPC_URL = "https://api.devnet.solana.com";
 
+/** The builder wallet that created Pulse's own seeded markets (public address,
+ * not a secret). The homepage pins markets with this authority in a "Pulse
+ * markets" section so they are findable among the ~1,700 live devnet markets
+ * instead of buried by sort order. */
+export const BUILDER_PUBKEY = "HrgH86pbS64cJesqwubykSUrFsf8aFnKaatxSLnwZTsp";
+
 /** Market-list poll. Each poll re-downloads all ~12,000+ markets (~8 MB), so
  * 20s is the floor: polling faster fails MORE often on mobile connections
  * instead of feeling fresher. The countdowns already tick every second
