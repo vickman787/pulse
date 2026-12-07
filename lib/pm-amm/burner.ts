@@ -26,7 +26,8 @@ import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 
 export const DEVNET = {
-  rpc: "https://api.devnet.solana.com",
+  // Helius devnet RPC when NEXT_PUBLIC_SOLANA_RPC_URL is set (Vercel env var); else public devnet RPC.
+  rpc: process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com",
   programId: new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"),
   usdcMint: new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"), // mUSDC, 6 dp
   faucetUrl: "https://pm-amm-devnet.vercel.app/api/faucet",

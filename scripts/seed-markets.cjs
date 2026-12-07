@@ -38,7 +38,10 @@ const { PmAmmClient } = require("@pm-amm/sdk");
 
 const PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 const MUSDC_MINT = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
-const RPC_URL = "https://api.devnet.solana.com";
+const RPC_URL =
+  process.env.SOLANA_RPC_URL ||
+  process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
+  "https://api.devnet.solana.com";
 const FAUCET_URL = "https://pm-amm-devnet.vercel.app/api/faucet";
 
 const ROOT = path.join(__dirname, "..");

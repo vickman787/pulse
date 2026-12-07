@@ -16,7 +16,9 @@ export const MUSDC_MINT = new PublicKey(
   "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
 );
 
-export const RPC_URL = "https://api.devnet.solana.com";
+/** Helius devnet RPC when NEXT_PUBLIC_SOLANA_RPC_URL is set in Vercel (never commit the key); otherwise the public devnet RPC. */
+export const RPC_URL =
+  process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
 
 /** Public devnet RPC rate-limits hard (429): never poll faster than this. */
 export const POLL_MS = 20_000;
