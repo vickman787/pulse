@@ -17,7 +17,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddress } from "@solana/spl-token";
 import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
 import { i80f48ToNumber, poolValue } from "@pm-amm/sdk/math";
-import { MUSDC_MINT, PROGRAM_ID, RPC_URL, toMicro } from "./constants";
+import { MUSDC_MINT, PROGRAM_ID, PUBLIC_RPC_URL, RPC_URL, toMicro } from "./constants";
 import { marketState, minOutput, quoteSwap } from "./pm-amm-helpers";
 
 // ---------------------------------------------------------------------------
@@ -27,8 +27,29 @@ import { marketState, minOutput, quoteSwap } from "./pm-amm-helpers";
 let readOnlyClient: PmAmmClient | null = null;
 let readOnlyConnection: Connection | null = null;
 
+/** fetch() for the Solana Connection: Helius first, public devnet RPC as
+ * fallback. Helius can reject a call (domain allowlist, credits, outage) and
+ * a rejected browser fetch surfaces as a bare "Failed to fetch" that blanked
+ * the whole market list — retrying the same RPC body against the public
+ * endpoint keeps the list alive instead. Only the transport changes; the
+ * endpoint never leaves devnet. */
+async function rpcFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  if (RPC_URL === PUBLIC_RPC_URL) return fetch(input, init);
+  try {
+    const res = await fetch(input, init);
+    if (res.ok) return res;
+    // Helius answered with an error status (403/429/5xx) — try public RPC.
+    return await fetch(PUBLIC_RPC_URL, init);
+  } catch {
+    // Network/CORS failure on the primary — try public RPC; if that throws
+    // too, the failure surfaces to the caller exactly as before.
+    return await fetch(PUBLIC_RPC_URL, init);
+  }
+}
+
 export function getConnection(): Connection {
-  if (!readOnlyConnection) readOnlyConnection = new Connection(RPC_URL, "confirmed");
+  if (!readOnlyConnection)
+    readOnlyConnection = new Connection(RPC_URL, { commitment: "confirmed", fetch: rpcFetch });
   return readOnlyConnection;
 }
 

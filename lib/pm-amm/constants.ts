@@ -20,7 +20,14 @@ export const MUSDC_MINT = new PublicKey(
 export const RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
 
-/** Public devnet RPC rate-limits hard (429): never poll faster than this. */
+/** Plain public devnet RPC — fallback when the Helius endpoint rejects a
+ * call (domain allowlist, credits, outage). Same chain, same data. */
+export const PUBLIC_RPC_URL = "https://api.devnet.solana.com";
+
+/** Market-list poll. Each poll re-downloads all ~12,000+ markets (~8 MB), so
+ * 20s is the floor: polling faster fails MORE often on mobile connections
+ * instead of feeling fresher. The countdowns already tick every second
+ * locally, so the page feels live between polls. */
 export const POLL_MS = 20_000;
 
 export const FAUCET_URL = "https://pm-amm-devnet.vercel.app/api/faucet";

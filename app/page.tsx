@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
 import { POLL_MS } from "@/lib/pm-amm/constants";
 import MarketCard from "@/components/MarketCard";
@@ -9,15 +9,26 @@ export default function HomePage() {
   const [markets, setMarkets] = useState<MarketView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  // First load has nothing to show, so a transient fetch failure must not
+  // leave a red screen until the next 20s poll: retry after 3s, up to 4 times.
+  const marketsRef = useRef<MarketView[] | null>(null);
+  const retriesRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
     try {
       const rows = await fetchAllMarkets();
+      marketsRef.current = rows;
+      retriesRef.current = 0;
       setMarkets(rows);
       setError(null);
       setUpdatedAt(new Date());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      if (marketsRef.current === null && retriesRef.current < 4) {
+        retriesRef.current += 1;
+        retryTimerRef.current = setTimeout(() => void load(), 3000);
+      }
     }
   }, []);
 
@@ -27,7 +38,10 @@ export default function HomePage() {
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, POLL_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
   }, [load]);
 
   const live = markets?.filter((m) => !m.resolved && !m.expired) ?? [];
