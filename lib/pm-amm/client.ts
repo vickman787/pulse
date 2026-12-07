@@ -27,14 +27,15 @@ import { marketState, minOutput, quoteSwap } from "./pm-amm-helpers";
 let readOnlyClient: PmAmmClient | null = null;
 let readOnlyConnection: Connection | null = null;
 
-/** fetch() for the Solana Connection: Helius first, public devnet RPC as
- * fallback. Helius can reject a call (domain allowlist, credits, outage) and
- * a rejected browser fetch surfaces as a bare "Failed to fetch" that blanked
- * the whole market list — retrying the same RPC body against the public
- * endpoint keeps the list alive instead. Each attempt is also time-boxed: a
- * hung call (the ~8 MB market list on a slow mobile connection) must fail
- * fast and fall over instead of spinning on skeletons forever. Only the
- * transport changes; the endpoint never leaves devnet. */
+/** fetch() for the Solana Connection: public devnet RPC first, the configured
+ * endpoint (Helius when NEXT_PUBLIC_SOLANA_RPC_URL is set) as fallback. The
+ * public RPC is primary because it is what the app ran on when it was first
+ * built and the markets loaded fine — Helius turned out slow/flaky from the
+ * user's phone, and a rejected or hung Helius call used to blank the whole
+ * market list. Each attempt is also time-boxed: a hung call (the ~8 MB
+ * market list on a slow mobile connection) must fail fast and fail over
+ * instead of spinning on skeletons forever. Only the transport changes; the
+ * endpoint never leaves devnet. */
 const RPC_TIMEOUT_MS = 15_000;
 
 async function fetchWithTimeout(
@@ -51,17 +52,21 @@ async function fetchWithTimeout(
   }
 }
 
-async function rpcFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
-  if (RPC_URL === PUBLIC_RPC_URL) return fetchWithTimeout(input, init, RPC_TIMEOUT_MS);
+export async function rpcFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  // `input` is the configured endpoint (Helius when set) — it is the
+  // fallback now, not the primary. The public RPC goes first.
+  const fallbackUrl = input.toString() !== PUBLIC_RPC_URL ? input.toString() : null;
   try {
-    const res = await fetchWithTimeout(input, init, RPC_TIMEOUT_MS);
+    const res = await fetchWithTimeout(PUBLIC_RPC_URL, init, RPC_TIMEOUT_MS);
     if (res.ok) return res;
-    // Helius answered with an error status (403/429/5xx) — try public RPC.
-    return await fetchWithTimeout(PUBLIC_RPC_URL, init, RPC_TIMEOUT_MS);
-  } catch {
-    // Network/CORS failure or timeout on the primary — try public RPC; if
-    // that throws too, the failure surfaces to the caller exactly as before.
-    return await fetchWithTimeout(PUBLIC_RPC_URL, init, RPC_TIMEOUT_MS);
+    // Public RPC answered with an error status — try the configured endpoint.
+    if (fallbackUrl) return await fetchWithTimeout(fallbackUrl, init, RPC_TIMEOUT_MS);
+    return res;
+  } catch (e) {
+    // Network/CORS failure or timeout on the public RPC — try the configured
+    // endpoint; if that throws too, the failure surfaces exactly as before.
+    if (fallbackUrl) return await fetchWithTimeout(fallbackUrl, init, RPC_TIMEOUT_MS);
+    throw e;
   }
 }
 

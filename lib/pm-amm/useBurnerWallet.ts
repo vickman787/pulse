@@ -22,12 +22,18 @@ import {
   loadOrCreateBurner,
   resetBurner,
 } from "./burner";
+import { rpcFetch } from "./client";
 
 export type BurnerStatus = "loading" | "funding" | "ready" | "error";
 
 export function useBurnerWallet(opts: { storageKey?: string; rpc?: string } = {}) {
   const { storageKey, rpc = DEVNET.rpc } = opts;
-  const connection = useMemo(() => new Connection(rpc, "confirmed"), [rpc]);
+  // Same transport as the market list: public RPC first, Helius fallback,
+  // 15s timeout — the burner balance calls hung on Helius from the phone too.
+  const connection = useMemo(
+    () => new Connection(rpc, { commitment: "confirmed", fetch: rpcFetch }),
+    [rpc],
+  );
   const [keypair, setKeypair] = useState<Keypair | null>(null);
   const [balances, setBalances] = useState<Balances | null>(null);
   const [status, setStatus] = useState<BurnerStatus>("loading");
