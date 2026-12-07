@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import "@solana/wallet-adapter-react-ui/styles.css";
-import BurnerWallet from "@/components/BurnerWallet";
 import ConnectWalletButton from "@/components/ConnectWalletButton";
 import SolanaWalletProvider from "@/components/SolanaWalletProvider";
 
@@ -51,7 +50,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </nav>
             <div className="ml-auto flex items-center gap-2">
               <ConnectWalletButton />
-              <BurnerWallet />
             </div>
           </div>
         </header>
