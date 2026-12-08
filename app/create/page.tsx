@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useActiveWallet } from "@/lib/pm-amm/useActiveWallet";
-import { createMarket, solscanTx } from "@/lib/pm-amm/client";
+import { createMarket, signatureFromError, solscanTx } from "@/lib/pm-amm/client";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { ArrowUpRightIcon } from "@/components/icons";
 
@@ -178,7 +178,14 @@ export default function CreatePage() {
       });
       await refresh();
     } catch (e) {
-      setMessage({ kind: "err", text: e instanceof Error ? e.message : String(e) });
+      // A send whose outcome could not be confirmed still carries its
+      // signature (UnconfirmedTransactionError), so the user can check it
+      // instead of assuming the creation failed.
+      setMessage({
+        kind: "err",
+        text: e instanceof Error ? e.message : String(e),
+        sig: signatureFromError(e) ?? undefined,
+      });
     } finally {
       setBusy(false);
     }

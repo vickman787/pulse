@@ -26,7 +26,7 @@ import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 import { MUSDC_MINT, PROGRAM_ID, RPC_URL, type AssetSymbol } from "../pm-amm/constants";
-import { fetchMarketByPda } from "../pm-amm/client";
+import { fetchMarketByPda, resolveMarket } from "../pm-amm/client";
 import { fetchPrices } from "./pyth";
 import { setLastRun, type KeeperMarketResult, type KeeperRun } from "./store";
 
@@ -138,7 +138,9 @@ export async function runKeeper(): Promise<KeeperRun> {
           continue;
         }
         // 3. Resolve on-chain (authority = keeper keypair = market creator).
-        const signature = await signingClient!.send.resolveMarket(pda, side);
+        // client.ts resolveMarket confirms over HTTP polling, never the
+        // SDK's websocket sendAndConfirm (broken from this runtime).
+        const signature = await resolveMarket(signingClient!, pda, side);
         results.push({ ...base, action: "resolved", reason, side, price: price.price, priceSource: price.source, signature });
       } catch (e) {
         results.push({

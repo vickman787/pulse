@@ -7,16 +7,44 @@
  * helpers (lib/pm-amm/pm-amm-helpers.ts) rescale reserves to `now`, or the
  * swap fails with SlippageExceeded (6007).
  *
- * Live verifier status (2026-12-07): the parallel devnet trade verification
- * had not returned when this was written, so every trading function below is
- * wired exactly per llms.txt / hackathon.md and flagged TODO(verify-live)
- * where the verifier's confirmation is still pending. Nothing here is faked
- * with mock data: if the chain has no markets, the list is empty.
+ * Sending is HTTP-only (sendIxsHttp below), never the SDK's `send.*`
+ * wrappers: those call Anchor's sendAndConfirm, which confirms over a
+ * websocket subscription, and the websocket to the devnet RPC is broken
+ * from the browsers and VMs this app runs in — the transaction lands and
+ * finalizes, but the caller gets "Transaction was not confirmed in 30
+ * seconds" and the UI reports a failure that never happened (seen live
+ * 2026-12-08 on /create). The instruction layout is copied exactly from
+ * the SDK's send.* (same compute budget, same ATA pre-instructions, same
+ * ix.* builders); only the send + confirm step differs: the wallet signs,
+ * sendRawTransaction sends over HTTP, and getTransaction polling confirms
+ * finalization. Nothing here is faked with mock data: if the chain has no
+ * markets, the list is empty.
+ *
+ * Live status: the full cycle (faucet → create → buy → sell → resolve →
+ * claim) is proven on devnet, Dec 7–8, see verify/PROOF.md.
  */
-import { Connection, PublicKey } from "@solana/web3.js";
-import { getAssociatedTokenAddress } from "@solana/spl-token";
-import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
-import { i80f48ToNumber, poolValue } from "@pm-amm/sdk/math";
+import {
+  ComputeBudgetProgram,
+  Connection,
+  PublicKey,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import {
+  createAssociatedTokenAccountInstruction,
+  getAssociatedTokenAddress,
+  getAssociatedTokenAddressSync,
+  getMint,
+} from "@solana/spl-token";
+import {
+  CU,
+  PmAmmClient,
+  PROTOCOL_DAO,
+  randomU48,
+  type MarketAccount,
+  type SwapDirection,
+} from "@pm-amm/sdk";
+import { i80f48ToNumber, poolValue, toRaw } from "@pm-amm/sdk/math";
 import { MUSDC_MINT, PROGRAM_ID, PUBLIC_RPC_URL, RPC_URL, toMicro } from "./constants";
 import { marketState, minOutput, quoteSwap } from "./pm-amm-helpers";
 
@@ -251,15 +279,182 @@ export async function fetchPosition(
 }
 
 // ---------------------------------------------------------------------------
+// HTTP-only sending — the replacement for the SDK's `send.*` wrappers.
+// ---------------------------------------------------------------------------
+
+/** Thrown when a sent transaction's onchain outcome could not be confirmed
+ * within the poll budget. The transaction may still have landed, so the
+ * signature travels with the error and the UI links it instead of claiming
+ * the transaction failed. */
+export class UnconfirmedTransactionError extends Error {
+  readonly signature: string;
+  constructor(signature: string) {
+    super(
+      "Transaction was sent but could not be confirmed after 60 seconds. It may still have landed, check it on Solscan before retrying.",
+    );
+    this.name = "UnconfirmedTransactionError";
+    this.signature = signature;
+  }
+}
+
+/** Pull a signature out of an error for the UI's Solscan link: web3.js
+ * timeout errors carry it as `.signature`, and the message usually contains
+ * it ("Check signature <sig> using the Solana Explorer"). Returns null when
+ * the error has no signature (e.g. the transaction was never sent). */
+export function signatureFromError(e: unknown): string | null {
+  if (typeof e !== "object" || e === null) return null;
+  const sig = (e as { signature?: unknown }).signature;
+  if (typeof sig === "string" && sig.length >= 80) return sig;
+  const msg = (e as { message?: unknown }).message;
+  if (typeof msg === "string") {
+    const m = msg.match(/[1-9A-HJ-NP-Za-km-z]{87,88}/);
+    if (m) return m[0];
+  }
+  return null;
+}
+
+const CONFIRM_POLL_MS = 2_000;
+const CONFIRM_TIMEOUT_MS = 60_000;
+
+/**
+ * Confirm a sent signature by polling getTransaction over HTTP until the
+ * transaction is finalized. A transaction found with meta.err throws a real
+ * failure; one never found in 60s throws UnconfirmedTransactionError (with
+ * the signature), never a bare "not confirmed" that reads as a failure.
+ * Transient RPC failures (429, timeout) are retried inside the budget.
+ */
+async function confirmSignatureHttp(connection: Connection, signature: string): Promise<void> {
+  const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
+  for (;;) {
+    try {
+      const tx = await connection.getTransaction(signature, {
+        commitment: "finalized",
+        maxSupportedTransactionVersion: 0,
+      });
+      if (tx) {
+        if (tx.meta?.err) {
+          throw new Error(`Transaction failed onchain: ${JSON.stringify(tx.meta.err)}`);
+        }
+        return;
+      }
+    } catch (e) {
+      // A genuine onchain failure must surface, not be retried away.
+      if (e instanceof Error && e.message.startsWith("Transaction failed onchain")) throw e;
+      // Transient RPC failure: keep polling until the deadline.
+    }
+    if (Date.now() >= deadline) throw new UnconfirmedTransactionError(signature);
+    await new Promise((r) => setTimeout(r, CONFIRM_POLL_MS));
+  }
+}
+
+/**
+ * Send instructions and confirm over HTTP only: the wallet signs, the
+ * transaction goes out with sendRawTransaction, and confirmSignatureHttp
+ * polls getTransaction until finalization. No websocket subscription is
+ * opened anywhere, so the broken devnet websocket cannot turn a landed
+ * transaction into a false failure. The signing client's connection is the
+ * same rpcFetch transport (public RPC first, Helius fallback) the market
+ * list uses.
+ */
+async function sendIxsHttp(
+  signingClient: PmAmmClient,
+  ixs: TransactionInstruction[],
+): Promise<string> {
+  const provider = signingClient.requireProvider();
+  const connection = signingClient.connection;
+  const tx = new Transaction().add(...ixs);
+  tx.feePayer = signingClient.walletPubkey();
+  tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+  const signed = await provider.wallet.signTransaction(tx);
+  const signature = await connection.sendRawTransaction(signed.serialize());
+  await confirmSignatureHttp(connection, signature);
+  return signature;
+}
+
+/** Create-ATA instruction for an account that does not exist yet, else null.
+ * Same shape as the SDK's internal ensureAtaIx. */
+async function ensureAtaIx(
+  connection: Connection,
+  payer: PublicKey,
+  owner: PublicKey,
+  mint: PublicKey,
+  allowOwnerOffCurve = false,
+): Promise<TransactionInstruction | null> {
+  const ata = getAssociatedTokenAddressSync(mint, owner, allowOwnerOffCurve);
+  const info = await connection.getAccountInfo(ata);
+  return info ? null : createAssociatedTokenAccountInstruction(payer, ata, owner, mint);
+}
+
+/** Missing-ATA creates for the signer's own accounts, in mint order. */
+async function ataPreIxs(
+  signingClient: PmAmmClient,
+  mints: PublicKey[],
+): Promise<TransactionInstruction[]> {
+  const owner = signingClient.walletPubkey();
+  const out: TransactionInstruction[] = [];
+  for (const mint of mints) {
+    const ix = await ensureAtaIx(signingClient.connection, owner, owner, mint);
+    if (ix) out.push(ix);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Trading — every function takes a SIGNING client (e.g. the burner client
-// from useBurnerWallet). TODO(verify-live): confirm end-to-end against the
-// parallel devnet verifier's result once it lands.
+// from useBurnerWallet). All sends go through sendIxsHttp (HTTP-only
+// confirmation); the instruction layout is copied exactly from the SDK's
+// send.* so the onchain behaviour is identical.
 // ---------------------------------------------------------------------------
 
 export interface TradeResult {
   signature: string;
   /** Tokens / mUSDC the user received (raw quote, before chain confirmation). */
   quotedOut: number;
+}
+
+/**
+ * Swap instruction assembly, copied exactly from the SDK's send.swap: the
+ * signer's YES, NO and collateral ATAs first (created if missing), then the
+ * protocol DAO's collateral ATA, then the market creator's collateral ATA
+ * when the creator is not the signer, then the swap itself. Sent and
+ * confirmed over HTTP only (sendIxsHttp).
+ */
+async function sendSwapHttp(
+  signingClient: PmAmmClient,
+  market: MarketAccount,
+  marketPda: PublicKey,
+  direction: SwapDirection,
+  amountInMicro: number,
+  minOutputMicro: number,
+): Promise<string> {
+  const signer = signingClient.walletPubkey();
+  const authority = market.authority;
+  const collateralMint = market.collateralMint;
+  const pre = await ataPreIxs(signingClient, [
+    signingClient.yesMint(marketPda),
+    signingClient.noMint(marketPda),
+    collateralMint,
+  ]);
+  const daoAta = await ensureAtaIx(signingClient.connection, signer, PROTOCOL_DAO, collateralMint, true);
+  if (daoAta) pre.push(daoAta);
+  if (!authority.equals(signer)) {
+    const creatorAta = await ensureAtaIx(signingClient.connection, signer, authority, collateralMint, true);
+    if (creatorAta) pre.push(creatorAta);
+  }
+  const ix = await signingClient.ix.swap({
+    signer,
+    market: marketPda,
+    direction,
+    amountIn: amountInMicro,
+    minOutput: minOutputMicro,
+    creatorAuthority: authority,
+    collateralMint,
+  });
+  return sendIxsHttp(signingClient, [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: CU.HEAVY }),
+    ...pre,
+    ix,
+  ]);
 }
 
 /**
@@ -276,7 +471,9 @@ export async function buyOutcome(
   const direction: SwapDirection = side === "yes" ? "usdcToYes" : "usdcToNo";
   const amountInMicro = toMicro(amountUsdc);
   const quote = quoteSwap(market, direction, amountInMicro);
-  const signature = await signingClient.send.swap(
+  const signature = await sendSwapHttp(
+    signingClient,
+    market,
     marketPda,
     direction,
     amountInMicro,
@@ -287,9 +484,6 @@ export async function buyOutcome(
 
 /**
  * Sell YES or NO tokens back for mUSDC. `amountTokens` is in whole tokens.
- * TODO(verify-live): sell path (yesToUsdc / noToUsdc) not yet exercised on
- * devnet by the verifier; quote + send follow the same documented pattern
- * as the buy path.
  */
 export async function sellOutcome(
   signingClient: PmAmmClient,
@@ -301,7 +495,9 @@ export async function sellOutcome(
   const direction: SwapDirection = side === "yes" ? "yesToUsdc" : "noToUsdc";
   const amountInMicro = toMicro(amountTokens);
   const quote = quoteSwap(market, direction, amountInMicro);
-  const signature = await signingClient.send.swap(
+  const signature = await sendSwapHttp(
+    signingClient,
+    market,
     marketPda,
     direction,
     amountInMicro,
@@ -315,7 +511,21 @@ export async function claimWinnings(
   signingClient: PmAmmClient,
   marketPda: PublicKey,
 ): Promise<string> {
-  return signingClient.send.claimWinnings(marketPda);
+  const signer = signingClient.walletPubkey();
+  const account = await signingClient.fetchMarket(marketPda);
+  if (!account) throw new Error("claimWinnings: market not found");
+  const collateralMint = account.collateralMint;
+  const pre = await ataPreIxs(signingClient, [
+    signingClient.yesMint(marketPda),
+    signingClient.noMint(marketPda),
+    collateralMint,
+  ]);
+  const ix = await signingClient.ix.claimWinnings({ signer, market: marketPda, collateralMint });
+  return sendIxsHttp(signingClient, [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: CU.HEAVY }),
+    ...pre,
+    ix,
+  ]);
 }
 
 /** Resolve a market. Only the market authority (creator) can call this. */
@@ -324,7 +534,12 @@ export async function resolveMarket(
   marketPda: PublicKey,
   side: "yes" | "no",
 ): Promise<string> {
-  return signingClient.send.resolveMarket(marketPda, side);
+  const signer = signingClient.walletPubkey();
+  const ix = await signingClient.ix.resolveMarket({ signer, market: marketPda, side });
+  return sendIxsHttp(signingClient, [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: CU.DEFAULT }),
+    ix,
+  ]);
 }
 
 export interface CreateMarketInput {
@@ -334,17 +549,50 @@ export interface CreateMarketInput {
   depositUsdc?: number;
 }
 
-/** Create a market (builder wallet, ~0.04 SOL; not from a player burner). */
+/**
+ * Create a market (~0.03 SOL in fees plus the liquidity deposit).
+ * Instruction layout copied exactly from the SDK's send.createMarket:
+ * compute budget, initializeMarket, then the collateral ATA create (if
+ * missing) and depositLiquidity. Sent and confirmed over HTTP only
+ * (sendIxsHttp), so a landed creation is reported as a success.
+ */
 export async function createMarket(
   signingClient: PmAmmClient,
   input: CreateMarketInput,
 ): Promise<{ marketId: number; marketPda: string; signature: string }> {
-  return signingClient.send.createMarket({
-    name: input.name,
-    durationSecs: input.durationSecs,
-    initialPriceBps: input.initialPriceBps ?? 5000,
-    depositUsdc: input.depositUsdc ?? 50,
-  });
+  const authority = signingClient.walletPubkey();
+  const marketId = randomU48();
+  const market = signingClient.marketPda(marketId);
+  const endTs = Math.floor(Date.now() / 1e3) + input.durationSecs;
+  const collateralMint = signingClient.collateralMint;
+  const depositUsdc = input.depositUsdc ?? 50;
+  const ixs: TransactionInstruction[] = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: CU.HEAVY }),
+  ];
+  ixs.push(
+    await signingClient.ix.initializeMarket({
+      authority,
+      marketId,
+      endTs,
+      name: input.name,
+      initialPriceBps: input.initialPriceBps ?? 5000,
+      collateralMint,
+    }),
+  );
+  if (depositUsdc > 0) {
+    const decimals = (await getMint(signingClient.connection, collateralMint)).decimals;
+    ixs.push(...(await ataPreIxs(signingClient, [collateralMint])));
+    ixs.push(
+      await signingClient.ix.depositLiquidity({
+        signer: authority,
+        market,
+        amount: toRaw(depositUsdc, decimals),
+        collateralMint,
+      }),
+    );
+  }
+  const signature = await sendIxsHttp(signingClient, ixs);
+  return { marketId, marketPda: market.toBase58(), signature };
 }
 
 /** Solscan link for a devnet signature. */

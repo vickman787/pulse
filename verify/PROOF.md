@@ -228,3 +228,14 @@ One real 1-hour market created through the same instruction path the /create pag
 | create BTC above $47,608 in 1 hour? (PDA F6v6ReYLcjkiFmRGZZGeToJEjZ1enxE7XR6rKxS1b19c) | `LmLSor6XxWc854P9AwAHEk7CMovKqEUE4aAn5bwA34UfCwTeKingvvxvgG4gSnz6VNnayyRyBRixwA82tLe2GQS` | https://explorer.solana.com/tx/LmLSor6XxWc854P9AwAHEk7CMovKqEUE4aAn5bwA34UfCwTeKingvvxvgG4gSnz6VNnayyRyBRixwA82tLe2GQS?cluster=devnet |
 
 Builder mUSDC: 700.099988 → 650.099988 (50 mUSDC liquidity locked in the new market).
+
+## HTTP-only send path, live test (2026-12-08T08:22 UTC)
+
+The /create page showed a false "Transaction was not confirmed in 30 seconds" error for a creation that had landed and finalized, because the SDK's send.* confirms over a websocket that is broken from the browsers and VMs this app runs in. The fix (lib/pm-amm/client.ts) keeps the SDK's exact instruction layout and replaces only the send + confirm step: the wallet signs, sendRawTransaction sends over HTTP, getTransaction polling confirms finalization. Tested live with the builder wallet through the new code path itself (compiled client.ts, same functions the page calls): one 5-min market created + 5 mUSDC YES bought, both finalized in ~7 seconds total. The market expires 2026-12-08T08:27:51Z / 09:27:51 WAT; resolve + claim after expiry via the local keeper run.
+
+| Step | Signature | Explorer |
+|---|---|---|
+| create BTC above $47,559 in 5 min? (PDA 9PSHz2X6JhENDKUiGTAyKZ3w4Lcdm2HZTV5DJzG68e5w) | `4D5zUXS6d4NqhL89dGnHRHQ3Z58BKb7i3sq83vidH7Q7RH9QMxFYnhhCvq2h5RLCdfgxzyc7YevABu1z3JRyYEMN` | https://explorer.solana.com/tx/4D5zUXS6d4NqhL89dGnHRHQ3Z58BKb7i3sq83vidH7Q7RH9QMxFYnhhCvq2h5RLCdfgxzyc7YevABu1z3JRyYEMN?cluster=devnet |
+| buy 5 mUSDC YES on the same market (quoted ~9.511694 YES, balance 9.51082 YES) | `41fAcYvhwJ7pcApeiC5hqQHgg3PQWuFqvwBPogbUmouPmSTV9Z2X4BXJjXEnQEHmsWWhZUhNj5qeDZjFr2W6Etp1` | https://explorer.solana.com/tx/41fAcYvhwJ7pcApeiC5hqQHgg3PQWuFqvwBPogbUmouPmSTV9Z2X4BXJjXEnQEHmsWWhZUhNj5qeDZjFr2W6Etp1?cluster=devnet |
+
+Create slot 530761008, buy slot 530761020, both err=null. Builder mUSDC: 550.099988 → 495.149988 (50 liquidity locked + 5 bought YES, minus 0.05 creator share of the swap fee).

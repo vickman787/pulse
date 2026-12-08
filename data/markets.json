@@ -280,5 +280,17 @@
     "signature": "3wux2JnA5N744rqHFVk5BP8NPnP94qpq5tefVA7BoDEDw1FL2pbDmYzLy5syNHtnPzf8FZYnLDFMs1W9KgKiY3rx",
     "authority": "9E7HZSdTL1N1SmVteQE8xNEiKgsxdZdqMyow5vsy3SyW",
     "note": "create-page proof market, authority = pre-funded test burner (faucet capped)"
+  },
+  {
+    "marketId": "156352622069659",
+    "pda": "9PSHz2X6JhENDKUiGTAyKZ3w4Lcdm2HZTV5DJzG68e5w",
+    "name": "BTC above $47,559 in 5 min?",
+    "asset": "BTC",
+    "target": 47559,
+    "endTs": 1796718471,
+    "createdAt": "2026-12-08T08:22:36.000Z",
+    "signature": "4D5zUXS6d4NqhL89dGnHRHQ3Z58BKb7i3sq83vidH7Q7RH9QMxFYnhhCvq2h5RLCdfgxzyc7YevABu1z3JRyYEMN",
+    "authority": "HrgH86pbS64cJesqwubykSUrFsf8aFnKaatxSLnwZTsp",
+    "note": "http-send test market, created + bought via the new HTTP-only send path in lib/pm-amm/client.ts"
   }
 ]

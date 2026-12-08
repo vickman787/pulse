@@ -16,7 +16,7 @@
 import { useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useActiveWallet } from "@/lib/pm-amm/useActiveWallet";
-import { resolveMarket, solscanTx, type MarketView } from "@/lib/pm-amm/client";
+import { resolveMarket, signatureFromError, solscanTx, type MarketView } from "@/lib/pm-amm/client";
 import { formatUsd } from "@/lib/format";
 import { ArrowUpRightIcon } from "@/components/icons";
 
@@ -85,7 +85,11 @@ export default function CreatorResolve({
       });
       onResolved();
     } catch (e) {
-      setMessage({ kind: "err", text: e instanceof Error ? e.message : String(e) });
+      setMessage({
+        kind: "err",
+        text: e instanceof Error ? e.message : String(e),
+        sig: signatureFromError(e) ?? undefined,
+      });
     } finally {
       setBusy(false);
     }
