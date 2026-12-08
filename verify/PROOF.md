@@ -239,3 +239,16 @@ The /create page showed a false "Transaction was not confirmed in 30 seconds" er
 | buy 5 mUSDC YES on the same market (quoted ~9.511694 YES, balance 9.51082 YES) | `41fAcYvhwJ7pcApeiC5hqQHgg3PQWuFqvwBPogbUmouPmSTV9Z2X4BXJjXEnQEHmsWWhZUhNj5qeDZjFr2W6Etp1` | https://explorer.solana.com/tx/41fAcYvhwJ7pcApeiC5hqQHgg3PQWuFqvwBPogbUmouPmSTV9Z2X4BXJjXEnQEHmsWWhZUhNj5qeDZjFr2W6Etp1?cluster=devnet |
 
 Create slot 530761008, buy slot 530761020, both err=null. Builder mUSDC: 550.099988 → 495.149988 (50 liquidity locked + 5 bought YES, minus 0.05 creator share of the swap fee).
+
+## Resolve + claim (keeper local run, 2026-12-08T08:29 UTC)
+
+| Step | Signature | Explorer |
+|---|---|---|
+| resolve BTC above $47,608 in 1 hour? (NO won, BTC $47453 vs $47608) | `3CtXYuuK8j7fyVGnfLd673tdnZCQGZ9PNyXrKYpffPLfMPQ2XAvxYFt1iUfeDsqNTF6VnyG1E2WUx83qChVYfAq3` | https://explorer.solana.com/tx/3CtXYuuK8j7fyVGnfLd673tdnZCQGZ9PNyXrKYpffPLfMPQ2XAvxYFt1iUfeDsqNTF6VnyG1E2WUx83qChVYfAq3?cluster=devnet |
+| claim LP residuals BTC above $47,608 in 1 hour? | `KgR8tgLQA5QWUR2mKsM2QMfhKmqytYr7opymsnS1GePccwfsMaJi4w7CLfR3ujLRd49i8c9pe6PdSKrxvdStu57` | https://explorer.solana.com/tx/KgR8tgLQA5QWUR2mKsM2QMfhKmqytYr7opymsnS1GePccwfsMaJi4w7CLfR3ujLRd49i8c9pe6PdSKrxvdStu57?cluster=devnet |
+| claim winnings BTC above $47,608 in 1 hour? (NO won) | `9CEibNjkQADNUN96MZx5cQtnBNBXZkmq9igSPTRb3mHpsjz5VdhWfmbf5HBHSa6jnMFzVpQ2uYBRZyiUnZPAcoi` | https://explorer.solana.com/tx/9CEibNjkQADNUN96MZx5cQtnBNBXZkmq9igSPTRb3mHpsjz5VdhWfmbf5HBHSa6jnMFzVpQ2uYBRZyiUnZPAcoi?cluster=devnet |
+| resolve BTC above $47,559 in 5 min? (NO won, BTC $47453 vs $47559) | `2gBoEBaAcsQ9eBakjR4jbaqRqQHz9QFYpDyhziDEPQP3UGiBRZREbL3gschEBzuqQbhmcTd9azx6bV8GP5Ab9UQB` | https://explorer.solana.com/tx/2gBoEBaAcsQ9eBakjR4jbaqRqQHz9QFYpDyhziDEPQP3UGiBRZREbL3gschEBzuqQbhmcTd9azx6bV8GP5Ab9UQB?cluster=devnet |
+| claim LP residuals BTC above $47,559 in 5 min? | `5u1E5qTEbiJFwso6xdDNWS6NsYFy5BQwN7whxTeTnhXnT8dgXvVWxxsKD1nF6FFZjn2EoBhvaLwWZMyDRNLQQU5o` | https://explorer.solana.com/tx/5u1E5qTEbiJFwso6xdDNWS6NsYFy5BQwN7whxTeTnhXnT8dgXvVWxxsKD1nF6FFZjn2EoBhvaLwWZMyDRNLQQU5o?cluster=devnet |
+| claim winnings BTC above $47,559 in 5 min? (NO won) | `MzVjmSFqTgyCwjgbAbzPDWdo4vjMyrqrzbhpog34vJwtz2keKju94HYL4Hs5aNbfE4mZMiaXCn4rJTnxYaVU3yy` | https://explorer.solana.com/tx/MzVjmSFqTgyCwjgbAbzPDWdo4vjMyrqrzbhpog34vJwtz2keKju94HYL4Hs5aNbfE4mZMiaXCn4rJTnxYaVU3yy?cluster=devnet |
+
+Builder mUSDC: 495.149988 → 600.049987.
