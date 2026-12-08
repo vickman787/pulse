@@ -168,5 +168,65 @@
     "endTs": 1796706966,
     "createdAt": "2026-12-08T05:10:37.946Z",
     "signature": "3SD97xmXWtr24DAU2NyoerC97iiqkJUYbuwLPCB6vyVFcVahqPp6cXKetQGHDdu2i1HEmDoKFdUXAPFc1d264i99"
+  },
+  {
+    "marketId": "152938178406106",
+    "pda": "Gn26H39F8jfehTediF3VEcDvMFXDF7mSevbKtHjhQQa7",
+    "name": "BTC above $47,342 in 5 min?",
+    "asset": "BTC",
+    "target": 47342,
+    "endTs": 1796707515,
+    "createdAt": "2026-12-08T05:20:00.741Z",
+    "signature": "43KtbHLACYxmhptC1MT8879umwTp9HWv1LQJxdxxRxjARiTKuJsFCAy9meZ59D8s6pxiNKo8Nvdb4eUugLRK8Qdo"
+  },
+  {
+    "marketId": "109391168684900",
+    "pda": "EEsyiBXQQaW9n15VRzVj9cMxEe55qqTSyN9rjiAaJjSn",
+    "name": "SOL above $59.78 in 5 min?",
+    "asset": "SOL",
+    "target": 59.78,
+    "endTs": 1796707522,
+    "createdAt": "2026-12-08T05:20:00.741Z",
+    "signature": "vqpntvQt4UeekrNtHzsvTmRGD5m4HjGwufjUXxqpE7RzesMVg6wUaAo1FMAnbKUJxjgTpa8Wh9CW2L9VmpfqrgM"
+  },
+  {
+    "marketId": "279684410832310",
+    "pda": "2JmWJzhm5SzXvha1n3pxxZ55UFe727sPQbCU2rRsg3Vf",
+    "name": "ETH above $1,447.47 in 5 min?",
+    "asset": "ETH",
+    "target": 1447.47,
+    "endTs": 1796707529,
+    "createdAt": "2026-12-08T05:20:00.741Z",
+    "signature": "4156yXeFX5FYEfSQyWS7S4o3NA6y7pCrk3nwZAQXfXXuKTAva2SQWT9ZLxSuDkSjb4kKunMqsvhSsUHbM8X346n3"
+  },
+  {
+    "marketId": "248413687056037",
+    "pda": "7tJUHfNgMjCywW8U9TyXLPaFcBkQqGARRipZscq4XnH",
+    "name": "BTC above $47,339 in 5 min?",
+    "asset": "BTC",
+    "target": 47339,
+    "endTs": 1796709168,
+    "createdAt": "2026-12-08T05:47:33.294Z",
+    "signature": "2EiztWRnYbwSJskSanT4CHPhBTcRF6vHhzEhy7gTad37WRtg2PWk7C2cAAwzJW2eHY7C1fckYAzXVh7hC2ZMKMLX"
+  },
+  {
+    "marketId": "70390312996685",
+    "pda": "4c4edt3w2jB1Exkw2yVAPwq3kPhCU968ZS5p3RZnKz1R",
+    "name": "SOL above $59.79 in 5 min?",
+    "asset": "SOL",
+    "target": 59.79,
+    "endTs": 1796709174,
+    "createdAt": "2026-12-08T05:47:33.294Z",
+    "signature": "2RYNF2oSaCRDs5pveyQmgpAbe2LKpsLzcDe3zmoawHLhiDzTZE5bsZFaJCjNyJXDqFGqKh2nSSTxE1jUcu2BHamp"
+  },
+  {
+    "marketId": "230358502617064",
+    "pda": "bzuXjpCmuiVfjLYKZ3cPnEFmTjXZKhi69SMFzzyqVZi",
+    "name": "ETH above $1,446.05 in 5 min?",
+    "asset": "ETH",
+    "target": 1446.05,
+    "endTs": 1796709181,
+    "createdAt": "2026-12-08T05:47:33.294Z",
+    "signature": "5GbjA2zzFzEn7qsZmDgeuGYwHY3U8ddDQjiiAhZfQxkbFxuegKhwoyWu31BjeM2trHVnFTnXd4TL7LGL6KmXQQpt"
   }
 ]
