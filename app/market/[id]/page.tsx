@@ -139,7 +139,7 @@ export default function MarketPage() {
           >
             Retry
           </button>
-          <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-body transition-colors duration-150 hover:bg-surface-raised">
+          <Link href="/markets" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-body transition-colors duration-150 hover:bg-surface-raised">
             <ArrowLeftIcon className="h-4 w-4" />
             Back to markets
           </Link>
@@ -167,7 +167,7 @@ export default function MarketPage() {
 
   return (
     <div>
-      <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-ink">
+      <Link href="/markets" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-ink">
         <ArrowLeftIcon className="h-4 w-4" />
         All markets
       </Link>
