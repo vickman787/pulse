@@ -29,11 +29,11 @@
  *  A tx that matches none of these is skipped, never forced into a type.
  *
  * RPC discipline: the public devnet RPC 429s under parallel load, so
- * signature and parsed-tx fetches run in batches of 4 with a short pause
- * between batches. The result is cached in memory for ~20s and concurrent
- * requests share one in-flight scan, so a page poll storm does not hammer
- * the RPC. On an RPC failure the route returns 502 with an honest error,
- * never fake rows.
+ * signature and parsed-tx fetches run in batches of 2 with pauses between
+ * batches, and each call retries on 429 with backoff. The result is cached
+ * in memory for ~20s and concurrent requests share one in-flight scan, so
+ * a page poll storm does not hammer the RPC. On an RPC failure the route
+ * returns 502 with an honest error, never fake rows.
  *
  * Feed depth: the manifest's whole history is small (89 txs at build time),
  * so the route takes the newest 100 signatures. That is what keeps the two
@@ -69,11 +69,37 @@ interface ManifestEntry {
 const CACHE_TTL_MS = 20_000;
 const MAX_EVENTS = 100;
 const SIG_LIMIT_PER_MARKET = 100;
-/** Small concurrency cap: the public devnet RPC 429s under parallel load. */
-const CONCURRENCY = 4;
-const PAUSE_MS = 120;
+/** Small concurrency cap: the public devnet RPC 429s under parallel load
+ * (seen live from Vercel's shared egress IPs, 2026-12-08: two consecutive
+ * scans failed before this retry wrapper existed). */
+const CONCURRENCY = 2;
+const PAUSE_MS = 300;
+/** Retry delays for 429s, per attempt. web3.js already retries some 429s
+ * internally, but a burst of 27 signature calls trips the per-IP limit
+ * outright, so the route retries the whole call with backoff. */
+const RETRY_DELAYS_MS = [800, 2500, 6000];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Retry an RPC call on 429 (rate limit) with backoff; other errors throw
+ * immediately. A failed signature/parsed-tx fetch must not kill the feed
+ * when the RPC is only briefly throttling. */
+async function withRpcRetry<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      lastError = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      const retryable = msg.includes("429") || msg.includes("Too many requests");
+      if (!retryable || attempt === RETRY_DELAYS_MS.length) throw e;
+      console.warn(`[activity] ${label} 429, retry ${attempt + 1}/${RETRY_DELAYS_MS.length} in ${RETRY_DELAYS_MS[attempt]}ms`);
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  throw lastError;
+}
 
 interface CachedFeed {
   at: number;
@@ -264,9 +290,11 @@ async function scan(): Promise<CachedFeed["payload"]> {
 
   // Signatures per market, small concurrency, pauses between batches.
   const sigLists = await mapBatched(contexts, CONCURRENCY, PAUSE_MS, async (ctx) => {
-    const list = await connection.getSignaturesForAddress(new PublicKey(ctx.pda), {
-      limit: SIG_LIMIT_PER_MARKET,
-    });
+    const list = await withRpcRetry(`getSignaturesForAddress ${ctx.pda.slice(0, 8)}`, () =>
+      connection.getSignaturesForAddress(new PublicKey(ctx.pda), {
+        limit: SIG_LIMIT_PER_MARKET,
+      }),
+    );
     return list.map((s): SigEntry => ({ signature: s.signature, blockTime: s.blockTime ?? null, pda: ctx.pda }));
   });
 
@@ -282,10 +310,12 @@ async function scan(): Promise<CachedFeed["payload"]> {
   const ctxByPda = new Map(contexts.map((c) => [c.pda, c]));
   const parsed = await mapBatched(merged, CONCURRENCY, PAUSE_MS, async (entry) => {
     try {
-      const tx = await connection.getParsedTransaction(entry.signature, {
-        commitment: "confirmed",
-        maxSupportedTransactionVersion: 0,
-      });
+      const tx = await withRpcRetry(`getParsedTransaction ${entry.signature.slice(0, 8)}`, () =>
+        connection.getParsedTransaction(entry.signature, {
+          commitment: "confirmed",
+          maxSupportedTransactionVersion: 0,
+        }),
+      );
       return { entry, tx };
     } catch (e) {
       console.warn(`[activity] getParsedTransaction failed for ${entry.signature}: ${e instanceof Error ? e.message : String(e)}`);
