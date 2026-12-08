@@ -11,8 +11,10 @@
  * keeper and the price-history route read first (manifest-first by PDA),
  * so the chart draws the target line from the manifest, not from parsing.
  *
- * Duration is 300s, the pm-AMM minimum. Each market: 50 mUSDC liquidity,
- * initialPriceBps 5000 (50/50). Costs ~0.09 SOL + 150 mUSDC from the
+ * Duration is 300s plus a 15s execution buffer (see EXECUTION_BUFFER_SECS
+ * below): the program rejects an end_ts that is exactly 300s out at
+ * execution time, so the buffer is what makes a 5-minute market creatable
+ * at all. Each market: 50 mUSDC liquidity, initialPriceBps 5000 (50/50). Costs ~0.09 SOL + 150 mUSDC from the
  * builder keypair. Refuses to run while a live 5-minute batch already
  * exists, so a double-run cannot create a second batch by accident.
  *
@@ -42,7 +44,15 @@ const ROOT = path.join(__dirname, "..");
 const KEYPAIR_FILE = path.join(ROOT, "verify-seed", "builder-keypair.json");
 const MANIFEST_FILE = path.join(ROOT, "data", "markets.json");
 
-const DURATION_SECS = 300; // pm-AMM minimum
+const DURATION_SECS = 300; // pm-AMM minimum ("5 min ≤ d ≤ 30 days" per the IDL)
+// The program enforces that floor against the ON-CHAIN clock at execution
+// time (end_ts - now >= 300), so an end_ts computed as local-now + 300
+// lands a few seconds short by the time the tx simulates (local/chain clock
+// skew + send latency) and fails with InvalidDuration (seen live 2026-12-08:
+// exactly 300 rejected). The 15s buffer covers that gap; the market still
+// reads as a 5-minute market (countdown starts at ~05:15) and the manifest
+// records the real end_ts.
+const EXECUTION_BUFFER_SECS = 15;
 const LIQUIDITY_USDC = 50;
 const ASSETS = ["BTC", "SOL", "ETH"];
 const COINGECKO_IDS = { BTC: "bitcoin", SOL: "solana", ETH: "ethereum" };
@@ -127,7 +137,7 @@ async function main() {
     if (Buffer.byteLength(name, "utf8") > 64) throw new Error(`name too long (${name.length} bytes): ${name}`);
     const marketId = randomU48();
     const marketPda = client.marketPda(marketId);
-    const endTs = Math.floor(Date.now() / 1000) + DURATION_SECS;
+    const endTs = Math.floor(Date.now() / 1000) + DURATION_SECS + EXECUTION_BUFFER_SECS;
     const ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: CU.HEAVY })];
     ixs.push(
       await client.ix.initializeMarket({
