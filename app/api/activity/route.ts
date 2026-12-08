@@ -28,14 +28,20 @@
  *
  *  A tx that matches none of these is skipped, never forced into a type.
  *
- * RPC discipline: the public devnet RPC 429s under parallel load, so
- * signature and parsed-tx fetches run in batches of 2 with pauses between
- * batches, and each call retries on 429 with backoff. The scan goes through
- * the configured endpoint (Helius, with the site Origin) first, the public
- * RPC second — see activityFetch. The result is cached in memory for ~20s
- * and concurrent requests share one in-flight scan, so a page poll storm
- * does not hammer the RPC. On an RPC failure the route returns 502 with an
- * honest error, never fake rows.
+ * RPC discipline: the public devnet RPC 429s under parallel load from
+ * Vercel's shared egress IPs, and two retry layers (web3.js internal
+ * retries plus the route's own) used to compound and grind the scan past
+ * the 60s function limit (2026-12-08, proven by Vercel runtime logs).
+ * So: signature fetches run in small batches (web3.js retries 429s
+ * internally, no extra wrapper), parsed txs go out as JSON-RPC batches of
+ * 20 getTransaction calls in one HTTP request with a failed batch falling
+ * back to individual calls, and the whole scan aborts with an honest 502
+ * past a 45s deadline instead of ever hitting the platform timeout. The
+ * scan goes through the configured endpoint (Helius, with the site Origin)
+ * first, the public RPC second — see activityFetch. The result is cached
+ * in memory for ~20s and concurrent requests share one in-flight scan, so
+ * a page poll storm does not hammer the RPC. On an RPC failure the route
+ * returns 502 with an honest error, never fake rows.
  *
  * Feed depth: the manifest's whole history is small (89 txs at build time),
  * so the route takes the newest 100 signatures. That is what keeps the two
@@ -71,15 +77,22 @@ interface ManifestEntry {
 const CACHE_TTL_MS = 20_000;
 const MAX_EVENTS = 100;
 const SIG_LIMIT_PER_MARKET = 100;
-/** Small concurrency cap: the public devnet RPC 429s under parallel load
- * (seen live from Vercel's shared egress IPs, 2026-12-08: two consecutive
- * scans failed before this retry wrapper existed). */
-const CONCURRENCY = 2;
-const PAUSE_MS = 300;
-/** Retry delays for 429s, per attempt. web3.js already retries some 429s
- * internally, but a burst of 27 signature calls trips the per-IP limit
- * outright, so the route retries the whole call with backoff. */
-const RETRY_DELAYS_MS = [800, 2500, 6000];
+/** Concurrency for the signature phase. The public devnet RPC 429s under
+ * parallel load from Vercel's shared egress IPs, so this stays small. */
+const CONCURRENCY = 4;
+const PAUSE_MS = 150;
+/** Parsed-tx fetches go out as JSON-RPC batches of 20 getTransaction calls
+ * in one HTTP request (Helius first, public fallback, via activityFetch),
+ * so ~90 parsed fetches cost ~5 HTTP calls instead of ~90. A batch that
+ * fails falls back to individual web3.js calls, which retry 429s
+ * internally. Two retry layers used to compound (web3.js retries
+ * 500/1000/2000/4000ms, then the route retried again) and grind the scan
+ * past the 60s function limit — there is exactly one retry layer per path
+ * now. The scan aborts with an honest 502 past SCAN_DEADLINE_MS instead of
+ * ever hitting the platform timeout. */
+const PARSED_BATCH_SIZE = 20;
+const BATCH_RETRY_DELAYS_MS = [500, 1500];
+const SCAN_DEADLINE_MS = 45_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -137,21 +150,66 @@ function getActivityConnection(): Connection {
   return activityConnection;
 }
 
-/** Retry an RPC call on 429 (rate limit) with backoff; other errors throw
- * immediately. A failed signature/parsed-tx fetch must not kill the feed
- * when the RPC is only briefly throttling. */
-async function withRpcRetry<T>(label: string, fn: () => Promise<T>): Promise<T> {
+/** One JSON-RPC batch of getTransaction calls (jsonParsed encoding), sent
+ * through activityFetch (Helius first, public fallback). Plain fetch has no
+ * internal retry layer, so this retries 429/5xx twice with short delays.
+ * Returns the per-signature results plus the entries whose item errored
+ * (the RPC counts each sub-request against its per-method limit, so a batch
+ * can return per-item 429s even when the HTTP call succeeds — those entries
+ * must fall back to individual calls, never silently drop). Throws only
+ * when the whole batch call fails. */
+async function fetchParsedBatch(
+  entries: SigEntry[],
+): Promise<{
+  results: { entry: SigEntry; tx: ParsedTransactionWithMeta | null }[];
+  failed: SigEntry[];
+}> {
+  const body = entries.map((e, i) => ({
+    jsonrpc: "2.0",
+    id: i + 1,
+    method: "getTransaction",
+    params: [
+      e.signature,
+      { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 },
+    ],
+  }));
   let lastError: unknown = null;
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+  for (let attempt = 0; attempt <= BATCH_RETRY_DELAYS_MS.length; attempt++) {
     try {
-      return await fn();
+      const res = await activityFetch(RPC_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`batch getTransaction HTTP ${res.status}`);
+      const json = (await res.json()) as {
+        id: number;
+        result?: ParsedTransactionWithMeta | null;
+        error?: { code?: number; message: string };
+      }[];
+      if (!Array.isArray(json)) throw new Error("batch getTransaction returned a non-array");
+      const results: { entry: SigEntry; tx: ParsedTransactionWithMeta | null }[] = [];
+      const failed: SigEntry[] = [];
+      entries.forEach((entry, i) => {
+        const item = json.find((r) => r.id === i + 1);
+        if (!item || item.error) {
+          if (item?.error) {
+            console.warn(`[activity] batch item ${entry.signature.slice(0, 8)} error: ${item.error.message.slice(0, 100)}`);
+          }
+          failed.push(entry);
+        } else if (!item.result) {
+          failed.push(entry);
+        } else {
+          results.push({ entry, tx: item.result });
+        }
+      });
+      return { results, failed };
     } catch (e) {
       lastError = e;
       const msg = e instanceof Error ? e.message : String(e);
-      const retryable = msg.includes("429") || msg.includes("Too many requests");
-      if (!retryable || attempt === RETRY_DELAYS_MS.length) throw e;
-      console.warn(`[activity] ${label} 429, retry ${attempt + 1}/${RETRY_DELAYS_MS.length} in ${RETRY_DELAYS_MS[attempt]}ms`);
-      await sleep(RETRY_DELAYS_MS[attempt]);
+      const retryable = msg.includes("429") || msg.includes("Too many requests") || /HTTP 5\d\d/.test(msg);
+      if (!retryable || attempt === BATCH_RETRY_DELAYS_MS.length) throw e;
+      await sleep(BATCH_RETRY_DELAYS_MS[attempt]);
     }
   }
   throw lastError;
@@ -245,7 +303,13 @@ function classify(
   if (tx.meta?.err) return null;
   const logs = tx.meta?.logMessages ?? [];
   const has = (s: string) => logs.some((l) => l.includes(s));
-  const payer = tx.transaction.message.accountKeys[0]?.pubkey.toBase58() ?? null;
+  // Batch JSON-RPC results carry accountKeys pubkeys as plain strings,
+  // web3.js parsed txs as PublicKey objects; accept both.
+  const rawPayer = tx.transaction.message.accountKeys[0]?.pubkey as unknown as
+    | string
+    | { toBase58: () => string }
+    | undefined;
+  const payer = typeof rawPayer === "string" ? rawPayer : (rawPayer?.toBase58() ?? null);
   const base = {
     signature: tx.transaction.signatures[0] ?? "",
     marketPda: ctx.pda,
@@ -321,6 +385,12 @@ function classify(
 }
 
 async function scan(): Promise<CachedFeed["payload"]> {
+  const deadline = Date.now() + SCAN_DEADLINE_MS;
+  const checkDeadline = () => {
+    if (Date.now() > deadline) {
+      throw new Error("activity scan exceeded 45s, devnet RPC too slow right now");
+    }
+  };
   const manifest = await loadManifest();
   if (manifest.length === 0) {
     throw new Error("no seed manifest (data/markets.json), run scripts/seed-markets.cjs first");
@@ -345,12 +415,13 @@ async function scan(): Promise<CachedFeed["payload"]> {
   }
 
   // Signatures per market, small concurrency, pauses between batches.
+  // web3.js retries 429s internally, no extra wrapper (two retry layers
+  // used to compound and grind the scan past the 60s function limit).
   const sigLists = await mapBatched(contexts, CONCURRENCY, PAUSE_MS, async (ctx) => {
-    const list = await withRpcRetry(`getSignaturesForAddress ${ctx.pda.slice(0, 8)}`, () =>
-      connection.getSignaturesForAddress(new PublicKey(ctx.pda), {
-        limit: SIG_LIMIT_PER_MARKET,
-      }),
-    );
+    checkDeadline();
+    const list = await connection.getSignaturesForAddress(new PublicKey(ctx.pda), {
+      limit: SIG_LIMIT_PER_MARKET,
+    });
     return list.map((s): SigEntry => ({ signature: s.signature, blockTime: s.blockTime ?? null, pda: ctx.pda }));
   });
 
@@ -364,20 +435,41 @@ async function scan(): Promise<CachedFeed["payload"]> {
     .slice(0, MAX_EVENTS);
 
   const ctxByPda = new Map(contexts.map((c) => [c.pda, c]));
-  const parsed = await mapBatched(merged, CONCURRENCY, PAUSE_MS, async (entry) => {
+  // Parsed txs in JSON-RPC batches of 20; entries that fail in a batch
+  // (per-item 429s are common on the throttled public RPC) fall back to
+  // individual web3.js calls, which retry 429s internally.
+  const parsed: { entry: SigEntry; tx: ParsedTransactionWithMeta | null }[] = [];
+  for (let i = 0; i < merged.length; i += PARSED_BATCH_SIZE) {
+    checkDeadline();
+    const batch = merged.slice(i, i + PARSED_BATCH_SIZE);
+    let failed: SigEntry[] = batch;
     try {
-      const tx = await withRpcRetry(`getParsedTransaction ${entry.signature.slice(0, 8)}`, () =>
-        connection.getParsedTransaction(entry.signature, {
-          commitment: "confirmed",
-          maxSupportedTransactionVersion: 0,
-        }),
-      );
-      return { entry, tx };
+      const { results, failed: batchFailed } = await fetchParsedBatch(batch);
+      parsed.push(...results);
+      failed = batchFailed;
     } catch (e) {
-      console.warn(`[activity] getParsedTransaction failed for ${entry.signature}: ${e instanceof Error ? e.message : String(e)}`);
-      return { entry, tx: null };
+      console.warn(
+        `[activity] parsed batch ${i / PARSED_BATCH_SIZE + 1} failed (${e instanceof Error ? e.message : String(e)}), falling back to individual calls`,
+      );
+      failed = batch;
     }
-  });
+    if (failed.length > 0) {
+      const singles = await mapBatched(failed, 4, 150, async (entry) => {
+        checkDeadline();
+        try {
+          const tx = await connection.getParsedTransaction(entry.signature, {
+            commitment: "confirmed",
+            maxSupportedTransactionVersion: 0,
+          });
+          return { entry, tx };
+        } catch (err) {
+          console.warn(`[activity] getParsedTransaction failed for ${entry.signature}: ${err instanceof Error ? err.message : String(err)}`);
+          return { entry, tx: null };
+        }
+      });
+      parsed.push(...singles);
+    }
+  }
 
   const fetched = parsed.filter((p) => p.tx !== null);
   if (merged.length > 0 && fetched.length === 0) {
