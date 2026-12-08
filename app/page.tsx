@@ -5,6 +5,7 @@ import Link from "next/link";
 import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
 import { BUILDER_PUBKEY, POLL_MS } from "@/lib/pm-amm/constants";
 import MarketCard from "@/components/MarketCard";
+import FaucetCard from "@/components/FaucetCard";
 import SpotPrices from "@/components/SpotPrices";
 import UpOrDownCard from "@/components/UpOrDownCard";
 
@@ -128,6 +129,13 @@ export default function HomePage() {
       {/* Slim spot-price ticker: one quiet line, no panel. Renders nothing
           while loading or on failure, never fake numbers. */}
       <SpotPrices />
+
+      {/* Mini faucet: 12 mUSDC + 0.05 SOL per wallet per day from the builder
+          reserve, while the pm-AMM faucet is capped. One tap from the
+          homepage, above the market sections. */}
+      <div className="mt-5">
+        <FaucetCard />
+      </div>
 
       {error && markets === null && (
         <div

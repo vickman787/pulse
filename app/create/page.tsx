@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useActiveWallet } from "@/lib/pm-amm/useActiveWallet";
 import { createMarket, signatureFromError, solscanTx } from "@/lib/pm-amm/client";
+import FaucetCard from "@/components/FaucetCard";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { ArrowUpRightIcon } from "@/components/icons";
 
@@ -487,6 +488,13 @@ export default function CreatePage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Mini faucet: the create fee needs SOL, and the pm-AMM faucet is
+          capped, so a wallet short on funds can claim the daily drip here
+          instead of failing on submit. */}
+      <div className="mt-6">
+        <FaucetCard />
       </div>
     </div>
   );
