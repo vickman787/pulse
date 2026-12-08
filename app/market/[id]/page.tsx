@@ -19,12 +19,28 @@ import BlinkShareLink from "@/components/BlinkShareLink";
 import PriceChart from "@/components/PriceChart";
 import TradePanel from "@/components/TradePanel";
 
+// mm:ss countdown for short markets (the 5-minute ones): "04:29" reads
+// live at a glance, "4m 29s" does not, and it must tick every second.
+function formatCountdown(secondsLeft: number): string {
+  if (secondsLeft <= 0) return "00:00";
+  const m = Math.floor(secondsLeft / 60);
+  const s = secondsLeft % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export default function MarketPage() {
   const params = useParams<{ id: string }>();
   const raw = params.id ?? "";
   const [data, setData] = useState<{ view: MarketView; account: MarketAccount } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loadedRef = useRef(false);
+  // Tick every second so the countdown moves live between the 20s data
+  // polls; for a 5-minute market a 20s jump looks frozen.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     // PDA is canonical; a numeric id is accepted as a fallback for old links.
@@ -137,6 +153,16 @@ export default function MarketPage() {
 
   const { view } = data;
   const yesPct = view.yesPrice * 100;
+  // Countdown from the live clock, not the last 20s poll: for markets with
+  // under an hour left this reads mm:ss and ticks every second; longer
+  // markets keep the day/hour wording, still derived from the live clock.
+  const secondsLeftLive = Math.max(0, view.endTs - Math.floor(nowMs / 1000));
+  const endedLive = view.resolved || view.expired || secondsLeftLive <= 0;
+  const countdownText = endedLive
+    ? "ended"
+    : secondsLeftLive < 3600
+      ? `${formatCountdown(secondsLeftLive)} left`
+      : `${formatTimeLeft(secondsLeftLive)} left`;
 
   return (
     <div>
@@ -169,7 +195,7 @@ export default function MarketPage() {
             <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-3xl">{view.name}</h1>
             <p className="mt-1 text-sm tabular-nums text-muted">
               Ends {formatDateTime(view.endTs)} ·{" "}
-              {view.resolved || view.expired ? "ended" : `${formatTimeLeft(view.secondsLeft)} left`}
+              <span className="font-mono tabular-nums">{countdownText}</span>
             </p>
 
             <div className="mt-6">
