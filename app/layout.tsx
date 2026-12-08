@@ -61,6 +61,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Activity
               </Link>
               <Link
+                href="/faucet"
+                className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
+              >
+                Faucet
+              </Link>
+              <Link
+                href="/traction"
+                className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
+              >
+                Traction
+              </Link>
+              <Link
                 href="/how-it-works"
                 className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
               >
@@ -94,6 +106,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Link>
               <Link href="/activity" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
                 Activity
+              </Link>
+              <Link href="/faucet" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Faucet
+              </Link>
+              <Link href="/traction" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Traction
               </Link>
               <Link href="/how-it-works" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
                 How it works

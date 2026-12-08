@@ -114,7 +114,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SITE_ORIGIN = "https://pulse.verdiktlabs.site";
 const ACTIVITY_FETCH_TIMEOUT_MS = 15_000;
 
-async function activityFetch(
+export async function activityFetch(
   input: string | URL | Request,
   init?: RequestInit,
 ): Promise<Response> {
@@ -384,7 +384,7 @@ function classify(
   return null;
 }
 
-async function scan(): Promise<CachedFeed["payload"]> {
+export async function scan(): Promise<CachedFeed["payload"]> {
   const deadline = Date.now() + SCAN_DEADLINE_MS;
   const checkDeadline = () => {
     if (Date.now() > deadline) {
