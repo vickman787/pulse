@@ -416,13 +416,21 @@ async function scan(): Promise<CachedFeed["payload"]> {
 
   // Signatures per market, small concurrency, pauses between batches.
   // web3.js retries 429s internally, no extra wrapper (two retry layers
-  // used to compound and grind the scan past the 60s function limit).
+  // used to compound and grind the scan past the 60s function limit). A
+  // single throttled PDA must not kill the whole feed: a failed signature
+  // call logs and contributes nothing, the scan continues with the rest
+  // and the 20s poll retries the missing markets next round.
   const sigLists = await mapBatched(contexts, CONCURRENCY, PAUSE_MS, async (ctx) => {
     checkDeadline();
-    const list = await connection.getSignaturesForAddress(new PublicKey(ctx.pda), {
-      limit: SIG_LIMIT_PER_MARKET,
-    });
-    return list.map((s): SigEntry => ({ signature: s.signature, blockTime: s.blockTime ?? null, pda: ctx.pda }));
+    try {
+      const list = await connection.getSignaturesForAddress(new PublicKey(ctx.pda), {
+        limit: SIG_LIMIT_PER_MARKET,
+      });
+      return list.map((s): SigEntry => ({ signature: s.signature, blockTime: s.blockTime ?? null, pda: ctx.pda }));
+    } catch (e) {
+      console.warn(`[activity] getSignaturesForAddress failed for ${ctx.pda}: ${e instanceof Error ? e.message : String(e)}`);
+      return [] as SigEntry[];
+    }
   });
 
   const bySig = new Map<string, SigEntry>();
@@ -472,6 +480,9 @@ async function scan(): Promise<CachedFeed["payload"]> {
   }
 
   const fetched = parsed.filter((p) => p.tx !== null);
+  if (merged.length === 0) {
+    throw new Error("devnet RPC returned no signatures for Pulse markets, likely rate limited, retry shortly");
+  }
   if (merged.length > 0 && fetched.length === 0) {
     throw new Error("devnet RPC returned no parsed transactions for the scanned signatures");
   }
