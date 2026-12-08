@@ -40,6 +40,23 @@ export default function HowItWorksPage() {
         money (mUSDC), nothing here has real value.
       </p>
 
+      <section className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
+        <h2 className="text-lg font-bold text-ink">Watch the demo</h2>
+        <div className="mt-3 aspect-video w-full overflow-hidden rounded-xl">
+          <iframe
+            className="h-full w-full"
+            src="https://www.youtube-nocookie.com/embed/wQ_Scvk_R-c"
+            title="Pulse demo video"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-body">
+          3 minute 20 second demo, every scene real footage of the live app.
+        </p>
+      </section>
+
       <ol className="mt-6 space-y-4">
         {STEPS.map((s) => (
           <li key={s.n} className="flex gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
