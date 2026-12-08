@@ -7,9 +7,11 @@
  * and moves only the current-price dot (history is not redrawn on poll).
  * Hand-rolled responsive SVG, no new dependencies.
  *
- * Renders nothing at all when the market has no price condition or the
- * history fetch fails — never a chart from invented numbers. Loading shows
- * a skeleton block.
+ * A transient fetch failure (CoinGecko rate limit, 502, network) NEVER
+ * hides the chart: the loader retries every 5s until data arrives, so one
+ * failed first load cannot leave the page with no chart at all. Only a
+ * 404 (the market has no price condition) is permanent and renders
+ * nothing. Loading shows a skeleton block.
  */
 import { useEffect, useRef, useState } from "react";
 
@@ -73,6 +75,15 @@ export default function PriceChart({
   const [failed, setFailed] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
+  // Refs for the retry loop below: dataRef mirrors `data` without
+  // re-creating the effect, inFlightRef serialises fetches, and
+  // permanentFailRef records a 404 (no price condition — retrying
+  // cannot help). lastPollRef turns the 5s retry tick into a 60s
+  // live-price poll once the chart has loaded.
+  const dataRef = useRef<HistoryResponse | null>(null);
+  const permanentFailRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const lastPollRef = useRef(0);
 
   // The SVG scales to its container; the viewBox tracks the measured width
   // so axis text stays a true 11px+ at any screen size.
@@ -89,37 +100,58 @@ export default function PriceChart({
     return () => ro.disconnect();
   }, []);
 
+  // Retry loop, not one shot: the history endpoint 502s under parallel
+  // load (3 homepage cards + this chart hit CoinGecko at once from
+  // shared Vercel egress IPs — 3 of 4 parallel calls 502d live), so a
+  // single failed first load used to set `failed` and render nothing,
+  // forever, with no chart element on the page at all. Now a transient
+  // failure just keeps the skeleton and retries every 5s until data
+  // arrives; once loaded, the 60s guard turns the tick into a
+  // once-a-minute live-price poll that moves only the dot. Only a 404
+  // (market has no price condition) is permanent.
   useEffect(() => {
     let cancelled = false;
-    const load = async (poll: boolean) => {
+    const load = async () => {
+      // One fetch at a time; once loaded, poll at most every 60s.
+      if (inFlightRef.current || permanentFailRef.current) return;
+      if (dataRef.current && Date.now() - lastPollRef.current < 60_000) return;
+      inFlightRef.current = true;
       try {
         const res = await fetch(
           `/api/price-history?pda=${encodeURIComponent(pda)}&name=${encodeURIComponent(name)}`,
         );
-        if (!res.ok) {
-          if (!poll) setFailed(true);
+        if (res.status === 404) {
+          permanentFailRef.current = true;
+          if (!cancelled) setFailed(true);
           return;
         }
+        if (!res.ok) throw new Error(`price history ${res.status}`);
         const json = (await res.json()) as HistoryResponse;
-        if (cancelled || !Array.isArray(json.points) || json.points.length === 0) {
-          if (!poll) setFailed(true);
-          return;
+        if (!Array.isArray(json.points) || json.points.length === 0) {
+          throw new Error("price history: no points");
         }
-        if (poll) {
-          // Move the dot only; history stays as first loaded.
+        if (cancelled) return;
+        lastPollRef.current = Date.now();
+        if (dataRef.current) {
+          // History already drawn: move the current-price dot only.
           setLivePrice(json.live.price);
         } else {
+          dataRef.current = json;
           setData(json);
           setLivePrice(json.live.price);
         }
       } catch {
-        if (!poll) setFailed(true);
+        // Transient failure (rate limit, 502, network): do not give up.
+        // The interval below retries every 5s, so a failed first load
+        // recovers instead of hiding the chart for the whole session.
+      } finally {
+        inFlightRef.current = false;
       }
     };
-    load(false);
+    void load();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") load(true);
-    }, 60_000);
+      if (document.visibilityState === "visible") void load();
+    }, 5_000);
     return () => {
       cancelled = true;
       clearInterval(timer);
