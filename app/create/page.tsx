@@ -62,7 +62,7 @@ function buildName(asset: Asset, target: number, durationSecs: number): string {
 }
 
 export default function CreatePage() {
-  const { publicKey, client, balances, status, source, refresh } = useActiveWallet({
+  const { publicKey, client, balances, status, error, source, refresh, retryFunding } = useActiveWallet({
     storageKey: "pulse-burner",
   });
   const { setVisible: openWalletModal } = useWalletModal();
@@ -121,6 +121,11 @@ export default function CreatePage() {
   const name = targetNum > 0 ? buildName(asset, targetNum, durationSecs) : "";
   const nameBytes = name ? new TextEncoder().encode(name).length : 0;
   const walletReady = status === "ready" && !!client && !!publicKey;
+  // Creating costs ~0.03 SOL in fees. A wallet that holds mUSDC but no SOL
+  // (the faucet's SOL reserve has been empty) would fail on submit with a
+  // cryptic chain error, so say so up front instead.
+  const CREATE_FEE_SOL = 0.03;
+  const solShort = walletReady && (balances?.sol ?? 0) < CREATE_FEE_SOL;
 
   const validationError =
     !target || targetNum <= 0
@@ -293,15 +298,54 @@ export default function CreatePage() {
 
             <button
               onClick={doCreate}
-              disabled={!walletReady || busy || !!validationError}
+              disabled={!walletReady || busy || !!validationError || solShort}
               className="mt-4 min-h-12 w-full rounded-xl bg-white py-3 text-base font-bold text-black transition-colors duration-150 hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
             >
               {busy
                 ? "Creating on devnet…"
                 : !walletReady
-                  ? "Waiting for wallet…"
-                  : `Create market (${formatUsd(liquidityNum)} mUSDC)`}
+                  ? status === "error"
+                    ? "Wallet could not be funded"
+                    : "Waiting for wallet…"
+                  : solShort
+                    ? "Need ~0.03 SOL for fees"
+                    : `Create market (${formatUsd(liquidityNum)} mUSDC)`}
             </button>
+
+            {/* The burner could not be funded (e.g. the faucet hit its daily
+                cap): say so plainly instead of spinning on "Waiting for
+                wallet…" forever. The faucet's own reason is already plain
+                language ("The faucet hit its daily cap — try again in 11 h"). */}
+            {status === "error" && error && (
+              <div role="alert" className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-200">
+                <p className="font-bold">Your wallet could not be funded.</p>
+                <p className="mt-1 leading-relaxed">{error}</p>
+                <p className="mt-1 leading-relaxed text-red-300/80">
+                  Markets are created with devnet play money from the pm-AMM
+                  faucet. Try funding again, or connect a funded wallet
+                  (Phantom / Solflare) instead.
+                </p>
+                <button
+                  onClick={() => void retryFunding()}
+                  className="mt-3 min-h-11 w-full rounded-xl border border-red-400/50 py-2 text-sm font-bold text-red-100 transition-colors duration-150 hover:bg-red-400/10 active:scale-[0.98]"
+                >
+                  Try funding again
+                </button>
+              </div>
+            )}
+
+            {/* Funded with mUSDC but short on SOL for the create fee. */}
+            {solShort && (
+              <div role="alert" className="mt-3 rounded-lg bg-amber-400/10 p-3 text-sm text-amber-200">
+                <p className="font-bold">Not enough SOL for the create fee.</p>
+                <p className="mt-1 leading-relaxed">
+                  Your wallet holds {(balances?.sol ?? 0).toFixed(3)} SOL, but
+                  creating a market costs about 0.03 SOL in fees, and the
+                  faucet is not giving out SOL right now. Connect a funded
+                  wallet (Phantom / Solflare) instead, or try again later.
+                </p>
+              </div>
+            )}
 
             {!walletReady && (
               <button

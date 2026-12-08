@@ -268,5 +268,17 @@
     "endTs": 1796715240,
     "createdAt": "2026-12-08T06:33:51.463Z",
     "signature": "LmLSor6XxWc854P9AwAHEk7CMovKqEUE4aAn5bwA34UfCwTeKingvvxvgG4gSnz6VNnayyRyBRixwA82tLe2GQS"
+  },
+  {
+    "marketId": "145385299371844",
+    "pda": "D1sj9hqAYZuKwVRoQgfXpq7k34wbrrwyYgCYoCwRL98T",
+    "name": "BTC above $47,621 in 5 min?",
+    "asset": "BTC",
+    "target": 47621,
+    "endTs": 1796716922,
+    "createdAt": "2026-12-08T07:56:52.843Z",
+    "signature": "3wux2JnA5N744rqHFVk5BP8NPnP94qpq5tefVA7BoDEDw1FL2pbDmYzLy5syNHtnPzf8FZYnLDFMs1W9KgKiY3rx",
+    "authority": "9E7HZSdTL1N1SmVteQE8xNEiKgsxdZdqMyow5vsy3SyW",
+    "note": "create-page proof market, authority = pre-funded test burner (faucet capped)"
   }
 ]
