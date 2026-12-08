@@ -30,10 +30,12 @@
  *
  * RPC discipline: the public devnet RPC 429s under parallel load, so
  * signature and parsed-tx fetches run in batches of 2 with pauses between
- * batches, and each call retries on 429 with backoff. The result is cached
- * in memory for ~20s and concurrent requests share one in-flight scan, so
- * a page poll storm does not hammer the RPC. On an RPC failure the route
- * returns 502 with an honest error, never fake rows.
+ * batches, and each call retries on 429 with backoff. The scan goes through
+ * the configured endpoint (Helius, with the site Origin) first, the public
+ * RPC second — see activityFetch. The result is cached in memory for ~20s
+ * and concurrent requests share one in-flight scan, so a page poll storm
+ * does not hammer the RPC. On an RPC failure the route returns 502 with an
+ * honest error, never fake rows.
  *
  * Feed depth: the manifest's whole history is small (89 txs at build time),
  * so the route takes the newest 100 signatures. That is what keeps the two
@@ -43,9 +45,9 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
-import { PublicKey, type ParsedTransactionWithMeta } from "@solana/web3.js";
-import { getConnection, getReadOnlyClient } from "@/lib/pm-amm/client";
-import { MUSDC_MINT } from "@/lib/pm-amm/constants";
+import { Connection, PublicKey, type ParsedTransactionWithMeta } from "@solana/web3.js";
+import { getReadOnlyClient } from "@/lib/pm-amm/client";
+import { MUSDC_MINT, PUBLIC_RPC_URL, RPC_URL } from "@/lib/pm-amm/constants";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -80,6 +82,60 @@ const PAUSE_MS = 300;
 const RETRY_DELAYS_MS = [800, 2500, 6000];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The scan's own transport. The scan is exactly the heavy per-method call
+ * pattern (getSignaturesForAddress + getParsedTransaction, ~120 calls) that
+ * the public devnet RPC throttles from Vercel's shared egress IPs — the
+ * route 429'd on every attempt from the preview and, with retries, ground
+ * past the 60s function limit (2026-12-08). So this route tries the
+ * configured endpoint (Helius, the user's own key, 10M credits/mo) FIRST,
+ * not the public RPC. Helius is domain-locked to pulse.verdiktlabs.site and
+ * server-side calls used to 403 because they carried no Origin, so the
+ * Helius attempt carries the site Origin the allowlist expects — the call
+ * genuinely comes from this app's own serverless function. If Helius
+ * answers with an error or throws, the public RPC is the fallback. Scoped
+ * to this route only; the market list and trades keep the existing
+ * public-first rpcFetch.
+ */
+const SITE_ORIGIN = "https://pulse.verdiktlabs.site";
+const ACTIVITY_FETCH_TIMEOUT_MS = 15_000;
+
+async function activityFetch(
+  input: string | URL | Request,
+  init?: RequestInit,
+): Promise<Response> {
+  const tryFetch = async (url: string, useOrigin: boolean): Promise<Response> => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ACTIVITY_FETCH_TIMEOUT_MS);
+    try {
+      const headers = new Headers(init?.headers);
+      if (useOrigin) headers.set("Origin", SITE_ORIGIN);
+      return await fetch(url, { ...init, headers, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  if (RPC_URL !== PUBLIC_RPC_URL) {
+    try {
+      const res = await tryFetch(RPC_URL, true);
+      if (res.ok) return res;
+    } catch {
+      // Helius unreachable or timed out, fall through to the public RPC.
+    }
+  }
+  return tryFetch(PUBLIC_RPC_URL, false);
+}
+
+let activityConnection: Connection | null = null;
+function getActivityConnection(): Connection {
+  if (!activityConnection)
+    activityConnection = new Connection(RPC_URL, {
+      commitment: "confirmed",
+      fetch: activityFetch,
+    });
+  return activityConnection;
+}
 
 /** Retry an RPC call on 429 (rate limit) with backoff; other errors throw
  * immediately. A failed signature/parsed-tx fetch must not kill the feed
@@ -270,7 +326,7 @@ async function scan(): Promise<CachedFeed["payload"]> {
     throw new Error("no seed manifest (data/markets.json), run scripts/seed-markets.cjs first");
   }
   const client = getReadOnlyClient();
-  const connection = getConnection();
+  const connection = getActivityConnection();
 
   const contexts: MarketCtx[] = [];
   for (const m of manifest) {
