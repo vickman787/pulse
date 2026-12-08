@@ -3,6 +3,23 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* cacheComponents is intentionally OFF: the keeper API routes must stay
      dynamic (force-dynamic) and the market pages poll live chain data. */
+  // CORS on /actions.json: Blink clients fetch the actions.json rules file
+  // cross-origin, and Next.js serves public/ files with no CORS headers.
+  async headers() {
+    return [
+      {
+        source: "/actions.json",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },
+          {
+            key: "Access-Control-Allow-Headers",
+            value: "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Requested-With",
+          },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

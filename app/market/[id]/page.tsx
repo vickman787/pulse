@@ -15,6 +15,8 @@ import {
 import { POLL_MS } from "@/lib/pm-amm/constants";
 import { formatDateTime, formatPct, formatTimeLeft, formatUsd } from "@/lib/format";
 import { ArrowLeftIcon, ArrowUpRightIcon } from "@/components/icons";
+import BlinkShareLink from "@/components/BlinkShareLink";
+import PriceChart from "@/components/PriceChart";
 import TradePanel from "@/components/TradePanel";
 
 export default function MarketPage() {
@@ -190,6 +192,8 @@ export default function MarketPage() {
               </p>
             </div>
 
+            <PriceChart pda={view.pda} name={view.name} />
+
             <div className="mt-6 grid grid-cols-3 gap-3 text-center">
               <div className="rounded-lg border border-line bg-surface-sunken p-3">
                 <p className="text-[11px] uppercase tracking-wider text-muted">Pool</p>
@@ -228,6 +232,7 @@ export default function MarketPage() {
                 View on Solscan
                 <ArrowUpRightIcon className="h-3.5 w-3.5" />
               </a>
+              <BlinkShareLink pda={view.pda} />
             </div>
           </div>
         </div>
