@@ -252,3 +252,15 @@ Create slot 530761008, buy slot 530761020, both err=null. Builder mUSDC: 550.099
 | claim winnings BTC above $47,559 in 5 min? (NO won) | `MzVjmSFqTgyCwjgbAbzPDWdo4vjMyrqrzbhpog34vJwtz2keKju94HYL4Hs5aNbfE4mZMiaXCn4rJTnxYaVU3yy` | https://explorer.solana.com/tx/MzVjmSFqTgyCwjgbAbzPDWdo4vjMyrqrzbhpog34vJwtz2keKju94HYL4Hs5aNbfE4mZMiaXCn4rJTnxYaVU3yy?cluster=devnet |
 
 Builder mUSDC: 495.149988 → 600.049987.
+
+## Mini faucet + traction page (preview branch, 2026-12-08)
+
+The pm-AMM faucet hit its daily cap again ~08:59 WAT (clears ~19:52 WAT), so Pulse runs its own mini faucet from the builder reserve: POST /api/faucet drips 12 mUSDC + 0.05 SOL per wallet per day, signed claim, daily limit checked onchain (claimant history scanned for a builder drip in the last 24h), reserve guard. PULSE_KEEPER_KEYPAIR set in Vercel (sensitive, production + preview), which also arms the production keeper. The traction page (/traction, GET /api/traction) counts real onchain numbers from the activity feed + manifest + builder transfer history.
+
+| Step | Signature | Explorer |
+|---|---|---|
+| faucet claim, fresh wallet 8Lgngjm3z2hQd1rNaobqGm5VLhsB1qtb5prTe2m3SdUA (local proof, 12 mUSDC + 0.05 SOL) | `3aSdziBmiJUE6p6skqhU3hxAY8PtXCZoZY7U3JjyNZwh9d9AaucprBH3aPLMjqStWNbUKca59xb3XFVKHXCDMWtc` | https://explorer.solana.com/tx/3aSdziBmiJUE6p6skqhU3hxAY8PtXCZoZY7U3JjyNZwh9d9AaucprBH3aPLMjqStWNbUKca59xb3XFVKHXCDMWtc?cluster=devnet |
+| faucet claim, fresh wallet 5BtNqQgyoMAXap9q3Q5hpvNN8DfMd4fN14pmvZrbih2Z (preview proof, 12 mUSDC + 0.05 SOL) | `4uxPawah6X5BQrdySN5rXp5WHNR9JEK7xrcC5iZuTiJG9maF1XEesX7rwEPcGVs5VVuqedYfehd3ZzL5RG7tGgeb` | https://explorer.solana.com/tx/4uxPawah6X5BQrdySN5rXp5WHNR9JEK7xrcC5iZuTiJG9maF1XEesX7rwEPcGVs5VVuqedYfehd3ZzL5RG7tGgeb?cluster=devnet |
+| faucet claim, fresh wallet Hnwuzp2iVw6ZgBFgbrfcFpJiitCFn3Xxy7K8bnyzGqZa (final preview deployment, 12 mUSDC + 0.05 SOL) | `3w871Bcj7Jopvmzhnk3evEu8qXuvidRuJzAaJDE2G2J7ovyPR6i3ijxr11AQGw3UqrxgJW7yytbzUQuBHQhEn8Bu` | https://explorer.solana.com/tx/3w871Bcj7Jopvmzhnk3evEu8qXuvidRuJzAaJDE2G2J7ovyPR6i3ijxr11AQGw3UqrxgJW7yytbzUQuBHQhEn8Bu?cluster=devnet |
+
+All three err=null. The third claim's slot is 530773052; wallet balances verified 0.05 SOL + 12 mUSDC; a second claim the same day was refused with 409 already-claimed (next claim opens 2026-12-09T09:10:42Z). Traction numbers at 2026-12-08 ~10:12 WAT (GET /api/traction on the preview): markets created 29, bets placed 3, volume 14.95 mUSDC, unique wallets 4, faucet claims 3 (3 claimants), markets resolved 22. Builder reserve after the third claim: ~564 mUSDC, ~1.21 SOL.
