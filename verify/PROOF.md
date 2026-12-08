@@ -186,3 +186,45 @@ Builder mUSDC: 550.099998 → 700.099995.
 | claim winnings ETH above $1,447.47 in 5 min? (NO won) | `4m2na78Xk8qXRjnSepiwq8YuEjtYAG2umsRzruo4yj4cAXgK2yhF1MnYt6na6dAuyGsjjPhC1iyMgWXGo8LYQX3y` | https://explorer.solana.com/tx/4m2na78Xk8qXRjnSepiwq8YuEjtYAG2umsRzruo4yj4cAXgK2yhF1MnYt6na6dAuyGsjjPhC1iyMgWXGo8LYQX3y?cluster=devnet |
 
 Builder mUSDC: 550.099995 → 700.099994.
+
+## Resolve + claim (keeper local run, 2026-12-08T05:55 UTC)
+
+| Step | Signature | Explorer |
+|---|---|---|
+| resolve BTC above $47,339 in 5 min? (YES won, BTC $47659 vs $47339) | `5xGVsqZvPrzLerLZYMiXqAC69HUzit4CNMFAsjUbyaURrxqrU5wgn9pqb2AiEhNKzCTv41wdXsM9ozS7jNCQG3ye` | https://explorer.solana.com/tx/5xGVsqZvPrzLerLZYMiXqAC69HUzit4CNMFAsjUbyaURrxqrU5wgn9pqb2AiEhNKzCTv41wdXsM9ozS7jNCQG3ye?cluster=devnet |
+| claim LP residuals BTC above $47,339 in 5 min? | `7b2Yfpp448gguSwnjUE1ojAtL4odJC59avFNA3DUr84k5mWWmsoRsNmaExEzH46cwtpt3SQ3HkB6LmckszgrafQ` | https://explorer.solana.com/tx/7b2Yfpp448gguSwnjUE1ojAtL4odJC59avFNA3DUr84k5mWWmsoRsNmaExEzH46cwtpt3SQ3HkB6LmckszgrafQ?cluster=devnet |
+| claim winnings BTC above $47,339 in 5 min? (YES won) | `2MKdaxXP4CezuQd2ySN5Jd5KbJ6nCXyCcSAGrKB6KnwgpXT7kFdxjMuUQPMZTEQ9pAkPyCAdg5sKptRAUfaja59z` | https://explorer.solana.com/tx/2MKdaxXP4CezuQd2ySN5Jd5KbJ6nCXyCcSAGrKB6KnwgpXT7kFdxjMuUQPMZTEQ9pAkPyCAdg5sKptRAUfaja59z?cluster=devnet |
+| resolve SOL above $59.79 in 5 min? (YES won, SOL $60 vs $59.79) | `4FSFvzR5J7pUMJcG2xwdKWZS1CtnCjL4CJumSG8EUKGkXMEN5cvkT9wNz4cS7PXvKoZnE89Edfq9FKe2r1EtFbrZ` | https://explorer.solana.com/tx/4FSFvzR5J7pUMJcG2xwdKWZS1CtnCjL4CJumSG8EUKGkXMEN5cvkT9wNz4cS7PXvKoZnE89Edfq9FKe2r1EtFbrZ?cluster=devnet |
+| claim LP residuals SOL above $59.79 in 5 min? | `5k9MgiY5yZhyZnwHmKRGrfNZEuJmK6MKmYSfF8aJk1FbvCCvsdvmo7ZVLXWihUNNgnCv9MHyp3raxTkSMkVP97nb` | https://explorer.solana.com/tx/5k9MgiY5yZhyZnwHmKRGrfNZEuJmK6MKmYSfF8aJk1FbvCCvsdvmo7ZVLXWihUNNgnCv9MHyp3raxTkSMkVP97nb?cluster=devnet |
+| claim winnings SOL above $59.79 in 5 min? (YES won) | `2QpEVa6GLGuiuYet2hkZzAHpBTU12LMvGyQ8JqyJXabLk4HDpqnZSv4PcTrACgLJuiSX75ZFHynhPhXue6THbAoF` | https://explorer.solana.com/tx/2QpEVa6GLGuiuYet2hkZzAHpBTU12LMvGyQ8JqyJXabLk4HDpqnZSv4PcTrACgLJuiSX75ZFHynhPhXue6THbAoF?cluster=devnet |
+| resolve ETH above $1,446.05 in 5 min? (YES won, ETH $1452.22 vs $1446.05) | `3qDqVw1n5jbSshCBEPJuhLE7y7jjdpDJjMD4TMykUhNoDCX9qw1i2S4q2WP5LtwMHaSihF83V75kqav4GgwYv5hr` | https://explorer.solana.com/tx/3qDqVw1n5jbSshCBEPJuhLE7y7jjdpDJjMD4TMykUhNoDCX9qw1i2S4q2WP5LtwMHaSihF83V75kqav4GgwYv5hr?cluster=devnet |
+| claim LP residuals ETH above $1,446.05 in 5 min? | `3hwcvmjWJK4Gp89Bji2mScj4RYS8MkcKQ7J3hMhkLgga5RoDhPWeL8JeAkRjTrYFXCsp8EhVdnfKWAFYsG9zUKXp` | https://explorer.solana.com/tx/3hwcvmjWJK4Gp89Bji2mScj4RYS8MkcKQ7J3hMhkLgga5RoDhPWeL8JeAkRjTrYFXCsp8EhVdnfKWAFYsG9zUKXp?cluster=devnet |
+| claim winnings ETH above $1,446.05 in 5 min? (YES won) | `3NSyLKdWtGRae6dHq2JAVmjWosBCY8AiswFT26GemTL8kXcwKpZTYSxWC4qznUraBqT9p77KPXb2rUx1JoYeqGWg` | https://explorer.solana.com/tx/3NSyLKdWtGRae6dHq2JAVmjWosBCY8AiswFT26GemTL8kXcwKpZTYSxWC4qznUraBqT9p77KPXb2rUx1JoYeqGWg?cluster=devnet |
+
+Builder mUSDC: 550.099994 → 700.099991.
+
+## Resolve + claim (keeper local run, 2026-12-08T06:30 UTC)
+
+| Step | Signature | Explorer |
+|---|---|---|
+| resolve BTC above $47,491 in 5 min? (YES won, BTC $47585 vs $47491) | `4ZKqNv8rCE1rW65zgUx63p8hosHBWbnQKpnnEdY2vRNDhAjeemTCX6o8paB2mdcRQjPBUCTJpZ6f2nF3NDe2JW3k` | https://explorer.solana.com/tx/4ZKqNv8rCE1rW65zgUx63p8hosHBWbnQKpnnEdY2vRNDhAjeemTCX6o8paB2mdcRQjPBUCTJpZ6f2nF3NDe2JW3k?cluster=devnet |
+| claim LP residuals BTC above $47,491 in 5 min? | `2Fo9yz1EkdVgN4vweDK8qzwMFW3o6o3cirMQfBpJJXygLCF5sZ3nwz6TCyJKLEzXJNesCYSMjgys2ywvByRaaDzq` | https://explorer.solana.com/tx/2Fo9yz1EkdVgN4vweDK8qzwMFW3o6o3cirMQfBpJJXygLCF5sZ3nwz6TCyJKLEzXJNesCYSMjgys2ywvByRaaDzq?cluster=devnet |
+| claim winnings BTC above $47,491 in 5 min? (YES won) | `nb4ZxY9za7DYLqMqFCSbcaYE9XjTJ6xsfoC2EZeUWriC2RVY6PUH5kPqE1tYT6QZSZXDHCqrXrW2sQkmbp9AJ4o` | https://explorer.solana.com/tx/nb4ZxY9za7DYLqMqFCSbcaYE9XjTJ6xsfoC2EZeUWriC2RVY6PUH5kPqE1tYT6QZSZXDHCqrXrW2sQkmbp9AJ4o?cluster=devnet |
+| resolve SOL above $59.82 in 5 min? (YES won, SOL $59.96 vs $59.82) | `FrervT8uSgzyQs7xvVEUjnBELfQCLzWuX8Si7dCa7ifFNjqY3yyx2PxF7wf2LBBrg6t1po1a6ExsTqEDi8ZqH3t` | https://explorer.solana.com/tx/FrervT8uSgzyQs7xvVEUjnBELfQCLzWuX8Si7dCa7ifFNjqY3yyx2PxF7wf2LBBrg6t1po1a6ExsTqEDi8ZqH3t?cluster=devnet |
+| claim LP residuals SOL above $59.82 in 5 min? | `3M5ipVQjseBr5xCcgZgRVVoDGTSp3zMDrJn2Rksyk8pH7y8MVZPaqKHkeinS4v3Ezpjij89ki4yDzxy7eRZ3s4rM` | https://explorer.solana.com/tx/3M5ipVQjseBr5xCcgZgRVVoDGTSp3zMDrJn2Rksyk8pH7y8MVZPaqKHkeinS4v3Ezpjij89ki4yDzxy7eRZ3s4rM?cluster=devnet |
+| claim winnings SOL above $59.82 in 5 min? (YES won) | `3FWeWpZWwvZzX2Bi6rDbf71DWq319tLJBAG11LQeUmKwK1yaA9fXMPN4XNBfh7fhgHwjPdwjTjBeDhdZYXdfjTXX` | https://explorer.solana.com/tx/3FWeWpZWwvZzX2Bi6rDbf71DWq319tLJBAG11LQeUmKwK1yaA9fXMPN4XNBfh7fhgHwjPdwjTjBeDhdZYXdfjTXX?cluster=devnet |
+| resolve ETH above $1,448.85 in 5 min? (YES won, ETH $1452.42 vs $1448.85) | `2Kxg6wwRmk6ViPrSE7MX4RGon8m6QP6jfB5dSEFvfNjkBJ4W5jh3aqiyafE3svfxaiEQThHA9S7CET1H8yzHf2DP` | https://explorer.solana.com/tx/2Kxg6wwRmk6ViPrSE7MX4RGon8m6QP6jfB5dSEFvfNjkBJ4W5jh3aqiyafE3svfxaiEQThHA9S7CET1H8yzHf2DP?cluster=devnet |
+| claim LP residuals ETH above $1,448.85 in 5 min? | `5LFM3dHwXs7doAUkTEPyS4WZHWwHak1LDbcgGhsaRMqUuVkox3Gzv1hKBC1NbhqA7UjPE99TjYvFLa12vPeuNPrk` | https://explorer.solana.com/tx/5LFM3dHwXs7doAUkTEPyS4WZHWwHak1LDbcgGhsaRMqUuVkox3Gzv1hKBC1NbhqA7UjPE99TjYvFLa12vPeuNPrk?cluster=devnet |
+| claim winnings ETH above $1,448.85 in 5 min? (YES won) | `3ahCwPWRoLDM5rvK8uwgq9QrkchGiPiVvcXmfj2PmnRh6Mw3VuGx9V6dvTS6W7J8TX7hcnRbHvjrNdXF2Bj1Dt48` | https://explorer.solana.com/tx/3ahCwPWRoLDM5rvK8uwgq9QrkchGiPiVvcXmfj2PmnRh6Mw3VuGx9V6dvTS6W7J8TX7hcnRbHvjrNdXF2Bj1Dt48?cluster=devnet |
+
+Builder mUSDC: 550.099991 → 700.099988.
+
+## Create page test market (2026-12-08T06:33 UTC)
+
+One real 1-hour market created through the same instruction path the /create page uses (ix.initializeMarket + ix.depositLiquidity, CU.HEAVY, sendRawTransaction + HTTP polling), via scripts/create-test-market.cjs. BTC, strike = live CoinGecko price at creation, 50 mUSDC liquidity. Stays live for the coordinator's browser check (ends 2026-12-08T07:34 UTC / 08:34 WAT).
+
+| Step | Signature | Explorer |
+|---|---|---|
+| create BTC above $47,608 in 1 hour? (PDA F6v6ReYLcjkiFmRGZZGeToJEjZ1enxE7XR6rKxS1b19c) | `LmLSor6XxWc854P9AwAHEk7CMovKqEUE4aAn5bwA34UfCwTeKingvvxvgG4gSnz6VNnayyRyBRixwA82tLe2GQS` | https://explorer.solana.com/tx/LmLSor6XxWc854P9AwAHEk7CMovKqEUE4aAn5bwA34UfCwTeKingvvxvgG4gSnz6VNnayyRyBRixwA82tLe2GQS?cluster=devnet |
+
+Builder mUSDC: 700.099988 → 650.099988 (50 mUSDC liquidity locked in the new market).

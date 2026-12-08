@@ -16,6 +16,7 @@ import { POLL_MS } from "@/lib/pm-amm/constants";
 import { formatDateTime, formatPct, formatTimeLeft, formatUsd } from "@/lib/format";
 import { ArrowLeftIcon, ArrowUpRightIcon } from "@/components/icons";
 import BlinkShareLink from "@/components/BlinkShareLink";
+import CreatorResolve from "@/components/CreatorResolve";
 import PriceChart from "@/components/PriceChart";
 import TradePanel from "@/components/TradePanel";
 
@@ -263,7 +264,10 @@ export default function MarketPage() {
           </div>
         </div>
 
-        <TradePanel view={view} account={data.account} onTraded={load} />
+        <div>
+          <TradePanel view={view} account={data.account} onTraded={load} />
+          <CreatorResolve view={view} onResolved={load} />
+        </div>
       </div>
     </div>
   );
