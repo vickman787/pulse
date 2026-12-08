@@ -75,8 +75,10 @@ async function loadManifest(): Promise<ManifestEntry[]> {
 
 // Seeded demo names carry a "DEMO: " prefix; the market names themselves are
 // "BTC above $50,000 by Fri Dec 11?" — allow the prefix so the regex fallback
-// works for unseeded demo-style markets too.
-const CONDITION_RE = /^(?:DEMO:\s*)?(BTC|SOL|ETH) above \$([\d,]+)/i;
+// works for unseeded demo-style markets too. The target may carry decimals:
+// 5-minute markets strike at the live price at creation (SOL $58.83,
+// ETH $1,430.83), so the capture allows an optional fraction.
+const CONDITION_RE = /^(?:DEMO:\s*)?(BTC|SOL|ETH) above \$([\d,]+(?:\.\d+)?)/i;
 
 function resolveCondition(pda: string, name: string, manifest: ManifestEntry[]): Condition | null {
   const hit = manifest.find((m) => m.pda === pda);

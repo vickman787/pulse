@@ -27,7 +27,8 @@ interface HistoryResponse {
   liveSource: string;
 }
 
-const CHART_H = 210;
+const CHART_H_DEFAULT = 210;
+const CHART_H_COMPACT = 120;
 const PAD_T = 26;
 const PAD_B = 26;
 const PAD_X = 8;
@@ -53,7 +54,20 @@ function formatTick(t: number, short: boolean): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function PriceChart({ pda, name }: { pda: string; name: string }) {
+export default function PriceChart({
+  pda,
+  name,
+  compact = false,
+  outcomeLabels,
+}: {
+  pda: string;
+  name: string;
+  /** Shorter chart for the Up or Down card (120px instead of 210px). */
+  compact?: boolean;
+  /** Render the winning side as Up/Down instead of YES/NO. */
+  outcomeLabels?: { up: string; down: string };
+}) {
+  const CHART_H = compact ? CHART_H_COMPACT : CHART_H_DEFAULT;
   const [data, setData] = useState<HistoryResponse | null>(null);
   const [livePrice, setLivePrice] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -116,7 +130,7 @@ export default function PriceChart({ pda, name }: { pda: string; name: string })
   if (!data || livePrice === null) {
     return (
       <div
-        className="mt-6 h-64 animate-pulse rounded-2xl bg-surface"
+        className={`${compact ? "h-36" : "h-64"} mt-6 animate-pulse rounded-2xl bg-surface`}
         aria-label="Loading price chart"
       />
     );
@@ -165,7 +179,7 @@ export default function PriceChart({ pda, name }: { pda: string; name: string })
     <div className="mt-6">
       <p className={`text-sm font-semibold ${above ? "text-emerald-400" : "text-rose-400"}`}>
         {asset} ${formatPrice(livePrice)}, {above ? "above" : "below"} the ${formatPrice(target)}{" "}
-        target, {above ? "YES" : "NO"} currently winning
+        target, {above ? outcomeLabels?.up ?? "YES" : outcomeLabels?.down ?? "NO"} currently winning
       </p>
 
       <div ref={wrapRef} className="mt-3 w-full">
@@ -177,13 +191,17 @@ export default function PriceChart({ pda, name }: { pda: string; name: string })
           aria-label={`${asset} price chart with a ${formatPrice(target)} target line`}
           className="block"
         >
-          {/* High / low labels */}
-          <text x={PAD_X} y={14} fontSize={11} fill="#71717a">
-            High ${formatPrice(high)}
-          </text>
-          <text x={PAD_X} y={CHART_H - PAD_B - 4} fontSize={11} fill="#71717a">
-            Low ${formatPrice(low)}
-          </text>
+          {/* High / low labels (full size only, a compact chart has no room) */}
+          {!compact && (
+            <>
+              <text x={PAD_X} y={14} fontSize={11} fill="#71717a">
+                High ${formatPrice(high)}
+              </text>
+              <text x={PAD_X} y={CHART_H - PAD_B - 4} fontSize={11} fill="#71717a">
+                Low ${formatPrice(low)}
+              </text>
+            </>
+          )}
 
           {/* Shaded area + price line */}
           <path d={areaPath} fill="#a1a1aa" fillOpacity={0.12} />

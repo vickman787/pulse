@@ -6,6 +6,12 @@ import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
 import { BUILDER_PUBKEY, POLL_MS } from "@/lib/pm-amm/constants";
 import MarketCard from "@/components/MarketCard";
 import SpotPrices from "@/components/SpotPrices";
+import UpOrDownCard from "@/components/UpOrDownCard";
+
+// A 5-minute market is an "ASSET above $STRIKE in 5 min?" market created
+// with a 300s duration; the name is the identifier (the chain has no
+// duration field on the view, and the strike is the live price at creation).
+const isFiveMin = (m: MarketView) => /in 5 min\?/i.test(m.name);
 
 export default function HomePage() {
   const [markets, setMarkets] = useState<MarketView[] | null>(null);
@@ -63,8 +69,12 @@ export default function HomePage() {
   // markets they are invisible in the general list (buried by sort order,
   // the phone check found only 1 of 8 in the first 120 cards). The resolved
   // demos stay visible too, as proof the keeper resolves and pays out.
-  const pulseLive = live.filter((m) => m.authority === BUILDER_PUBKEY);
-  const pulseClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY);
+  const pulseLive = live.filter((m) => m.authority === BUILDER_PUBKEY && !isFiveMin(m));
+  const pulseClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY && !isFiveMin(m));
+  // The 5-minute markets get their own section with the Up or Down cards;
+  // they are excluded from the Pulse markets list above so they do not show twice.
+  const fiveMinLive = live.filter((m) => m.authority === BUILDER_PUBKEY && isFiveMin(m));
+  const fiveMinClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY && isFiveMin(m));
   const otherLive = live.filter((m) => m.authority !== BUILDER_PUBKEY);
   // The general "Ended & resolved" list excludes Pulse's own markets, they
   // already have their own Resolved group above; no duplicates.
@@ -151,8 +161,42 @@ export default function HomePage() {
         </div>
       )}
 
+      {(fiveMinLive.length > 0 || fiveMinClosed.length > 0) && (
+        <section aria-label="5 minute markets" id="five-minute-markets" className="mt-2 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+            <h2 className="text-sm font-bold text-ink">
+              5 Minute Markets{" "}
+              <span className="font-mono font-semibold tabular-nums text-muted">
+                {fiveMinLive.length} live
+              </span>
+            </h2>
+            <span className="text-xs text-muted">up or down, 5 minutes, Pyth-resolved</span>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fiveMinLive.map((m) => (
+              <UpOrDownCard key={m.pda} market={m} />
+            ))}
+          </div>
+          {fiveMinClosed.length > 0 && (
+            <>
+              <p className="mt-5 border-b border-line pb-2 text-sm font-bold text-ink">
+                Resolved{" "}
+                <span className="font-mono font-semibold tabular-nums text-muted">
+                  {fiveMinClosed.length}
+                </span>
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {fiveMinClosed.map((m) => (
+                  <UpOrDownCard key={m.pda} market={m} />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {(pulseLive.length > 0 || pulseClosed.length > 0) && (
-        <section aria-label="Pulse markets" id="pulse-markets" className="mt-2 scroll-mt-20">
+        <section aria-label="Pulse markets" id="pulse-markets" className="mt-6 scroll-mt-20">
           <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
             <h2 className="text-sm font-bold text-ink">
               Pulse markets{" "}
