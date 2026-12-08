@@ -94,6 +94,9 @@ export function useActiveWallet(opts: { storageKey?: string } = {}) {
   /** Try funding the burner again after a refusal (no-op for connected wallets). */
   const retryFunding = burner.retryFunding;
 
+  /** Load a test burner from an exported base58 secret (burner only, never a connected wallet). */
+  const importKey = burner.importKey;
+
   return {
     /** The wallet that signs trades: connected wallet, else the burner. */
     publicKey: usingConnected ? adapterPublicKey : burner.publicKey,
@@ -104,6 +107,7 @@ export function useActiveWallet(opts: { storageKey?: string } = {}) {
     error: usingConnected ? null : burner.error,
     refresh,
     retryFunding,
+    importKey,
     source,
     /** The connected Phantom/Solflare address (null when none connected). */
     connectedPublicKey: adapterPublicKey,

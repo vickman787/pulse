@@ -62,7 +62,7 @@ function buildName(asset: Asset, target: number, durationSecs: number): string {
 }
 
 export default function CreatePage() {
-  const { publicKey, client, balances, status, error, source, refresh, retryFunding } = useActiveWallet({
+  const { publicKey, client, balances, status, error, source, refresh, retryFunding, importKey } = useActiveWallet({
     storageKey: "pulse-burner",
   });
   const { setVisible: openWalletModal } = useWalletModal();
@@ -76,6 +76,27 @@ export default function CreatePage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string; sig?: string } | null>(null);
   const [created, setCreated] = useState<{ name: string; pda: string; sig: string } | null>(null);
+  const [importSecret, setImportSecret] = useState("");
+  const [importError, setImportError] = useState<string | null>(null);
+
+  // Load a pre-funded test burner from its exported base58 secret (the
+  // same format "Copy secret key" produces). importBurner throws on an
+  // invalid key, so the failure is shown plainly and nothing crashes.
+  const doImport = () => {
+    const secret = importSecret.trim();
+    if (!secret) {
+      setImportError("Paste a burner secret key first.");
+      return;
+    }
+    try {
+      importKey(secret);
+      setImportSecret("");
+      setImportError(null);
+      setMessage(null);
+    } catch {
+      setImportError("That key does not look like a valid burner secret key. Check it and try again.");
+    }
+  };
 
   // Live spot prices (CoinGecko simple/price, same source as SpotPrices):
   // the target prefills with the live price for the chosen asset.
@@ -361,6 +382,56 @@ export default function CreatePage() {
                 <span className="font-mono">{shortAddress(publicKey.toBase58())}</span>
               </p>
             )}
+
+            {/* Load a pre-funded test burner: the faucet can be capped, so a
+                wallet that already holds devnet SOL and mUSDC can be loaded
+                here instead of waiting for a fresh one. Collapsed by
+                default, it must not dominate the form. Devnet test wallets
+                only, never a real key. */}
+            <details className="mt-4 rounded-lg border border-line bg-surface-sunken p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-body">
+                Load a test burner wallet
+              </summary>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Devnet only, for test wallets only. Never paste a real key
+                here. Paste the base58 secret key of a burner wallet that
+                already holds devnet SOL and mUSDC, and it becomes the wallet
+                this page signs with when no wallet is connected.
+              </p>
+              <label htmlFor="create-import-secret" className="mt-3 block text-xs font-semibold uppercase tracking-wider text-muted">
+                Burner secret key (base58)
+              </label>
+              <input
+                id="create-import-secret"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={importSecret}
+                placeholder="Paste a base58 burner secret key"
+                onChange={(e) => {
+                  setImportSecret(e.target.value);
+                  setImportError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") doImport();
+                }}
+                className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 font-mono text-sm text-ink outline-none transition-colors duration-150 focus:border-zinc-400"
+              />
+              <button
+                onClick={doImport}
+                disabled={!importSecret.trim()}
+                className="mt-2 min-h-11 w-full rounded-xl border border-zinc-600 py-2.5 text-sm font-bold text-zinc-200 transition-colors duration-150 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+              >
+                Import wallet
+              </button>
+              {importError && (
+                <p role="alert" className="mt-2 rounded-lg bg-red-500/10 p-2.5 text-sm text-red-300">
+                  {importError}
+                </p>
+              )}
+            </details>
 
             {validationError && (
               <p role="alert" className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">
