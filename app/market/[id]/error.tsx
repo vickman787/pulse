@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeftIcon } from "@/components/icons";
 
 /**
  * Segment error boundary for /market/[id]. If anything throws while
@@ -16,7 +17,7 @@ export default function MarketError({
   reset: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-6">
+    <div role="alert" className="rounded-2xl border border-red-500/40 bg-red-500/10 p-6 shadow-card">
       <p className="font-bold text-red-200">This market page failed to load.</p>
       <p className="mt-1 text-sm text-red-300/80">
         {error.message || "An unexpected error occurred while rendering this market."}
@@ -24,15 +25,16 @@ export default function MarketError({
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           onClick={reset}
-          className="rounded-xl bg-lime-400 px-4 py-2 text-sm font-bold text-black hover:bg-lime-300"
+          className="min-h-11 rounded-xl bg-white px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-zinc-200 active:scale-[0.98]"
         >
           Try again
         </button>
         <Link
           href="/"
-          className="inline-block rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-800"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-body transition-colors duration-150 hover:bg-surface-raised"
         >
-          ← Back to markets
+          <ArrowLeftIcon className="h-4 w-4" />
+          Back to markets
         </Link>
       </div>
     </div>

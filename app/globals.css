@@ -1,11 +1,72 @@
 @import "tailwindcss";
 
 @theme {
-  --color-volt: #a3e635;
+  /* shadcn/ui zinc dark theme tokens. Components use these, not raw hex. */
+  --color-ink: #fafafa;
+  --color-body: #a1a1aa;
+  --color-muted: #71717a;
+  --color-surface: #18181b;
+  --color-surface-raised: #27272a;
+  --color-surface-sunken: #09090b;
+  --color-line: #27272a;
+
+  /* Semantic outcome colors, used only on YES/NO prices and split bars. */
+  --color-yes: #34d399;
+  --color-no: #fb7185;
+
+  /* Layered shadows (dark mode): a 1px ring + soft elevation instead of a
+   * flat border. Borders stay on dividers and layout separators only. */
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5),
+    0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 4px rgba(0, 0, 0, 0.5),
+    0 12px 32px -12px rgba(0, 0, 0, 0.7);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 40px -8px rgba(0, 0, 0, 0.75);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: #070907;
-  color: #f4f4f5;
+  background: #09090b;
+  color: #fafafa;
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Headings balance, paragraphs stay pretty — no ragged last lines. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+figcaption {
+  text-wrap: pretty;
+}
+
+/* Visible focus everywhere: a 2px zinc ring. Individual components may add
+ * their own focus:border treatment on top; this is the baseline. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #d4d4d8;
+  outline-offset: 2px;
+}
+
+/* Touch: remove the 300ms tap delay. */
+button,
+a {
+  touch-action: manipulation;
+}
+
+/* Motion: respect the OS preference — no pulse, no transitions, no smooth
+ * scrolling when reduced motion is requested. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

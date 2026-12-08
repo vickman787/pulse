@@ -78,7 +78,7 @@ export async function runKeeper(): Promise<KeeperRun> {
         started,
         dryRun,
         results,
-        error: "no seed manifest (data/markets.json) — run scripts/seed-markets.cjs first",
+        error: "no seed manifest (data/markets.json), run scripts/seed-markets.cjs first",
       });
     }
 

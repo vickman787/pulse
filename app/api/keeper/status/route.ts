@@ -16,6 +16,6 @@ export async function GET() {
     keeperConfigured: Boolean(process.env.PULSE_KEEPER_KEYPAIR),
     note: lastRun
       ? "in-memory last run (serverless memory is ephemeral; data/keeper-log.json is the best-effort durable copy)"
-      : "keeper has not run yet in this instance — POST /api/keeper to run it",
+      : "keeper has not run yet in this instance, POST /api/keeper to run it",
   });
 }

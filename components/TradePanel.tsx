@@ -16,6 +16,7 @@ import {
 } from "@/lib/pm-amm/client";
 import { minOutput, quoteSwap } from "@/lib/pm-amm/pm-amm-helpers";
 import { formatPct, formatUsd, shortAddress } from "@/lib/format";
+import { ArrowUpRightIcon } from "@/components/icons";
 
 const PRESETS = [1, 5, 10, 25];
 
@@ -89,7 +90,7 @@ export default function TradePanel({
           : await sellOutcome(client, account, marketPda, side, amountNum);
       setMessage({
         kind: "ok",
-        text: `${tab === "buy" ? "Bought" : "Sold"} — quoted ~${formatUsd(res.quotedOut)} ${tab === "buy" ? side.toUpperCase() : "mUSDC"}.`,
+        text: `${tab === "buy" ? "Bought" : "Sold"}, quoted ~${formatUsd(res.quotedOut)} ${tab === "buy" ? side.toUpperCase() : "mUSDC"}.`,
         sig: res.signature,
       });
       await Promise.all([refresh(), loadPosition()]);
@@ -129,8 +130,8 @@ export default function TradePanel({
       );
       setKeeperMsg(
         mine
-          ? `Keeper: ${mine.action} — ${mine.reason}${mine.signature ? ` (tx ${mine.signature.slice(0, 8)}…)` : ""}`
-          : (body.run?.error ?? "Keeper ran — this market was not due or had no manifest entry."),
+          ? `Keeper: ${mine.action}, ${mine.reason}${mine.signature ? ` (tx ${mine.signature.slice(0, 8)}…)` : ""}`
+          : (body.run?.error ?? "Keeper ran, this market was not due or had no manifest entry."),
       );
       onTraded();
     } catch (e) {
@@ -142,15 +143,16 @@ export default function TradePanel({
   const held = side === "yes" ? (position?.yes ?? 0) : (position?.no ?? 0);
 
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
+    <div className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5">
       {/* Tabs */}
-      <div className="flex gap-2">
+      <div className="flex gap-2" role="group" aria-label="Trade action">
         {(["buy", "sell"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`flex-1 rounded-lg py-2 text-sm font-bold capitalize ${
-              tab === t ? "bg-lime-400 text-black" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+            aria-pressed={tab === t}
+            className={`min-h-11 flex-1 rounded-lg py-2 text-sm font-bold capitalize transition-colors duration-150 active:scale-[0.98] ${
+              tab === t ? "bg-white text-black" : "bg-surface-sunken text-body hover:bg-zinc-800"
             }`}
           >
             {t}
@@ -159,80 +161,84 @@ export default function TradePanel({
       </div>
 
       {/* Side toggle */}
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label="Outcome">
         <button
           onClick={() => setSide("yes")}
-          className={`rounded-xl border-2 py-3 ${side === "yes" ? "border-lime-400 bg-lime-400/10" : "border-zinc-700 bg-zinc-800/50"}`}
+          aria-pressed={side === "yes"}
+          className={`rounded-lg border-2 py-3 transition-colors duration-150 active:scale-[0.98] ${side === "yes" ? "border-emerald-400 bg-emerald-400/10" : "border-line bg-surface-sunken"}`}
         >
-          <div className="text-xs font-semibold uppercase tracking-wider text-lime-300">Yes</div>
-          <div className="font-mono text-xl font-bold text-lime-300">{formatPct(view.yesPrice)}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Yes</div>
+          <div className="font-mono text-xl font-bold tabular-nums text-emerald-400">{formatPct(view.yesPrice)}</div>
         </button>
         <button
           onClick={() => setSide("no")}
-          className={`rounded-xl border-2 py-3 ${side === "no" ? "border-rose-400 bg-rose-400/10" : "border-zinc-700 bg-zinc-800/50"}`}
+          aria-pressed={side === "no"}
+          className={`rounded-lg border-2 py-3 transition-colors duration-150 active:scale-[0.98] ${side === "no" ? "border-rose-400 bg-rose-400/10" : "border-line bg-surface-sunken"}`}
         >
-          <div className="text-xs font-semibold uppercase tracking-wider text-rose-300">No</div>
-          <div className="font-mono text-xl font-bold text-rose-300">{formatPct(1 - view.yesPrice)}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-rose-400">No</div>
+          <div className="font-mono text-xl font-bold tabular-nums text-rose-400">{formatPct(1 - view.yesPrice)}</div>
         </button>
       </div>
 
       {/* Amount */}
-      <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+      <label htmlFor="trade-amount" className="mt-4 block text-xs font-semibold uppercase tracking-wider text-muted">
         {tab === "buy" ? "Amount (mUSDC)" : `Amount (${side.toUpperCase()} tokens)`}
       </label>
       <div className="mt-1.5 flex gap-2">
         <input
+          id="trade-amount"
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 font-mono text-lg text-zinc-50 outline-none focus:border-lime-400"
+          className="w-full rounded-lg border border-line bg-surface-sunken px-3 py-2.5 font-mono text-lg tabular-nums text-ink outline-none transition-colors duration-150 focus:border-zinc-400"
         />
-        <span className="shrink-0 self-center text-xs text-zinc-400">
+        <span className="shrink-0 self-center text-xs tabular-nums text-muted">
           {tab === "buy"
             ? `bal ${balances?.usdc.toLocaleString() ?? "…"}`
             : `you hold ${formatUsd(held)}`}
         </span>
       </div>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex gap-2" role="group" aria-label="Amount presets">
         {PRESETS.map((p) => (
           <button
             key={p}
             onClick={() => setAmount(String(p))}
-            className={`rounded-md px-3 py-1 text-xs font-bold ${amount === String(p) ? "bg-lime-400 text-black" : "bg-zinc-800 text-zinc-300"}`}
+            aria-pressed={amount === String(p)}
+            className={`min-h-11 rounded-lg px-3 py-1 text-xs font-bold transition-colors duration-150 active:scale-[0.98] ${amount === String(p) ? "bg-white text-black" : "bg-surface-sunken text-body hover:bg-zinc-800"}`}
           >
             {p}
           </button>
         ))}
         <button
           onClick={() => setAmount(tab === "buy" ? String(Math.floor(balances?.usdc ?? 0)) : String(held))}
-          className="rounded-md bg-zinc-800 px-3 py-1 text-xs font-bold text-zinc-300"
+          className="min-h-11 rounded-lg bg-surface-sunken px-3 py-1 text-xs font-bold text-body transition-colors duration-150 hover:bg-zinc-800 active:scale-[0.98]"
         >
           MAX
         </button>
       </div>
 
       {/* Quote */}
-      <div className="mt-4 space-y-1 rounded-xl bg-zinc-950/70 p-3 text-sm">
+      <div className="mt-4 space-y-1 rounded-lg bg-surface-sunken p-3 text-sm">
         {quote ? (
           <>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">You receive (approx)</span>
-              <span className="font-mono font-bold text-zinc-100">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">You receive (approx)</span>
+              <span className="font-mono font-bold tabular-nums text-ink">
                 ~{formatUsd(quote.out)} {quote.label}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Fee (2%)</span>
-              <span className="font-mono text-zinc-300">{formatUsd(quote.fee)} mUSDC</span>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">Fee (2%)</span>
+              <span className="font-mono tabular-nums text-body">{formatUsd(quote.fee)} mUSDC</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Min. received (1% slippage)</span>
-              <span className="font-mono text-zinc-300">{formatUsd(quote.minOut)} {quote.label}</span>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">Min. received (1% slippage)</span>
+              <span className="font-mono tabular-nums text-body">{formatUsd(quote.minOut)} {quote.label}</span>
             </div>
           </>
         ) : (
-          <p className="text-zinc-500">
-            {tradable ? "Enter an amount to see your exact quote." : "Market is closed — no more trading."}
+          <p className="text-muted">
+            {tradable ? "Enter an amount to see your exact quote." : "Market is closed, no more trading."}
           </p>
         )}
       </div>
@@ -241,7 +247,7 @@ export default function TradePanel({
       <button
         onClick={doTrade}
         disabled={!walletReady || !tradable || busy || amountNum <= 0 || (tab === "sell" && held <= 0)}
-        className="mt-4 w-full rounded-xl bg-lime-400 py-3 text-base font-bold text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-40"
+        className="mt-4 min-h-12 w-full rounded-xl bg-white py-3 text-base font-bold text-black transition-colors duration-150 hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
       >
         {busy
           ? "Confirming on devnet…"
@@ -250,21 +256,21 @@ export default function TradePanel({
             : !tradable
               ? "Market closed"
               : tab === "buy"
-                ? `Buy ${side.toUpperCase()} — ${amountNum || "—"} mUSDC`
-                : `Sell ${amountNum || "—"} ${side.toUpperCase()}`}
+                ? `Buy ${side.toUpperCase()} (${amountNum || "0"} mUSDC)`
+                : `Sell ${amountNum || "0"} ${side.toUpperCase()}`}
       </button>
 
       {/* No usable wallet yet (e.g. faucet capped the burner): offer a real wallet. */}
       {!walletReady && (
         <button
           onClick={() => openWalletModal(true)}
-          className="mt-2 w-full rounded-xl border border-lime-400/60 py-2.5 text-sm font-bold text-lime-300 hover:bg-lime-400/10"
+          className="mt-2 min-h-11 w-full rounded-xl border border-zinc-600 py-2.5 text-sm font-bold text-zinc-200 transition-colors duration-150 hover:bg-white/5 active:scale-[0.98]"
         >
-          Connect Wallet — trade with Phantom / Solflare instead
+          Connect Wallet to trade with Phantom / Solflare instead
         </button>
       )}
       {walletReady && publicKey && (
-        <p className="mt-2 text-center text-[11px] text-zinc-500">
+        <p className="mt-2 text-center text-[11px] text-muted">
           Signing with {source === "connected" ? "connected wallet" : "burner wallet"} ·{" "}
           <span className="font-mono">{shortAddress(publicKey.toBase58())}</span>
         </p>
@@ -272,55 +278,58 @@ export default function TradePanel({
 
       {message && (
         <div
-          className={`mt-3 rounded-xl p-3 text-sm ${message.kind === "ok" ? "bg-lime-400/10 text-lime-200" : "bg-red-500/10 text-red-300"}`}
+          aria-live="polite"
+          role={message.kind === "err" ? "alert" : undefined}
+          className={`mt-3 rounded-lg p-3 text-sm ${message.kind === "ok" ? "bg-emerald-400/10 text-emerald-200" : "bg-red-500/10 text-red-300"}`}
         >
           {message.text}{" "}
           {message.sig && (
-            <a href={solscanTx(message.sig)} target="_blank" rel="noreferrer" className="underline">
-              View on Solscan ↗
+            <a href={solscanTx(message.sig)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold underline">
+              View on Solscan
+              <ArrowUpRightIcon className="h-3.5 w-3.5" />
             </a>
           )}
         </div>
       )}
 
       {/* Position + claim */}
-      <div className="mt-5 border-t border-zinc-800 pt-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Your position</h3>
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Your position</h3>
         <div className="mt-2 flex justify-between text-sm">
-          <span className="text-zinc-300">YES tokens</span>
-          <span className="font-mono font-bold text-lime-300">{formatUsd(position?.yes ?? 0)}</span>
+          <span className="text-body">YES tokens</span>
+          <span className="font-mono font-bold tabular-nums text-emerald-400">{formatUsd(position?.yes ?? 0)}</span>
         </div>
         <div className="mt-1 flex justify-between text-sm">
-          <span className="text-zinc-300">NO tokens</span>
-          <span className="font-mono font-bold text-rose-300">{formatUsd(position?.no ?? 0)}</span>
+          <span className="text-body">NO tokens</span>
+          <span className="font-mono font-bold tabular-nums text-rose-400">{formatUsd(position?.no ?? 0)}</span>
         </div>
         {view.resolved && (position?.claimableUsdc ?? 0) > 0 && (
           <button
             onClick={doClaim}
             disabled={!walletReady || busy}
-            className="mt-3 w-full rounded-xl bg-amber-400 py-2.5 font-bold text-black hover:bg-amber-300 disabled:opacity-40"
+            className="mt-3 min-h-11 w-full rounded-xl bg-amber-400 py-2.5 font-bold text-black transition-colors duration-150 hover:bg-amber-300 disabled:opacity-40 active:scale-[0.98]"
           >
             Claim {formatUsd(position!.claimableUsdc)} mUSDC winnings
           </button>
         )}
         {view.resolved && (position?.claimableUsdc ?? 0) === 0 && (
-          <p className="mt-2 text-xs text-zinc-500">This market resolved {view.winner?.toUpperCase()} — you hold no winning tokens.</p>
+          <p className="mt-2 text-xs text-muted">This market resolved {view.winner?.toUpperCase()}, you hold no winning tokens.</p>
         )}
       </div>
 
       {/* Manual resolution backup */}
       {view.expired && !view.resolved && (
-        <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
+        <div className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/5 p-3">
           <p className="text-xs leading-snug text-amber-200">
             Market ended and is waiting on the keeper (Pyth price check, runs every minute).
           </p>
           <button
             onClick={triggerKeeper}
-            className="mt-2 w-full rounded-lg border border-amber-400/60 py-2 text-sm font-bold text-amber-200 hover:bg-amber-400/10"
+            className="mt-2 min-h-11 w-full rounded-lg border border-amber-400/60 py-2 text-sm font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-400/10 active:scale-[0.98]"
           >
             Resolve now (run keeper)
           </button>
-          {keeperMsg && <p className="mt-2 text-xs text-zinc-300">{keeperMsg}</p>}
+          {keeperMsg && <p className="mt-2 text-xs text-body">{keeperMsg}</p>}
         </div>
       )}
     </div>

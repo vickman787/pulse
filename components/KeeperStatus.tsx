@@ -47,13 +47,13 @@ export default function KeeperStatus() {
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-black">Keeper status</h2>
+        <h2 className="text-lg font-extrabold">Keeper status</h2>
         <button
           onClick={runNow}
           disabled={running}
-          className="rounded-lg bg-lime-400 px-4 py-2 text-sm font-bold text-black hover:bg-lime-300 disabled:opacity-50"
+          className="min-h-11 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black transition-colors duration-150 hover:bg-zinc-200 disabled:opacity-50 active:scale-[0.98]"
         >
           {running ? "Running…" : "Run keeper now"}
         </button>
@@ -62,39 +62,39 @@ export default function KeeperStatus() {
       {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
 
       {!status ? (
-        <p className="mt-3 text-sm text-zinc-400">Loading…</p>
+        <p className="mt-3 text-sm text-muted">Loading…</p>
       ) : (
         <div className="mt-3 space-y-2 text-sm">
           <p>
-            <span className="text-zinc-400">Signing key configured: </span>
-            <span className={status.keeperConfigured ? "font-bold text-lime-300" : "font-bold text-amber-300"}>
-              {status.keeperConfigured ? "yes — keeper can resolve on-chain" : "no — runs are dry-runs (reports only)"}
+            <span className="text-muted">Signing key configured: </span>
+            <span className={status.keeperConfigured ? "font-bold text-emerald-400" : "font-bold text-amber-300"}>
+              {status.keeperConfigured ? "yes, keeper can resolve on-chain" : "no, runs are dry-runs (reports only)"}
             </span>
           </p>
           {status.lastRun ? (
             <>
               <p>
-                <span className="text-zinc-400">Last run: </span>
-                <span className="font-mono">{new Date(status.lastRun.at).toLocaleString()}</span>
-                <span className="text-zinc-500"> ({status.lastRun.durationMs} ms{status.lastRun.dryRun ? ", dry run" : ""})</span>
+                <span className="text-muted">Last run: </span>
+                <span className="font-mono tabular-nums">{new Date(status.lastRun.at).toLocaleString()}</span>
+                <span className="text-muted"> ({status.lastRun.durationMs} ms{status.lastRun.dryRun ? ", dry run" : ""})</span>
               </p>
               {status.lastRun.error && <p className="text-amber-300">{status.lastRun.error}</p>}
               {status.lastRun.markets.length === 0 ? (
-                <p className="text-zinc-400">No markets were due for resolution on the last run.</p>
+                <p className="text-muted">No markets were due for resolution on the last run.</p>
               ) : (
                 <ul className="space-y-1.5">
                   {status.lastRun.markets.map((m) => (
-                    <li key={m.marketId} className="rounded-lg bg-zinc-950/70 p-3">
+                    <li key={m.marketId} className="rounded-lg bg-surface-sunken p-3">
                       <span className="font-bold">#{m.marketId} {m.name}</span>
                       <span className="ml-2 rounded-full bg-zinc-800 px-2 py-0.5 text-xs font-bold">{m.action}</span>
-                      <span className="block text-xs text-zinc-400">{m.reason}</span>
+                      <span className="block text-xs text-muted">{m.reason}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </>
           ) : (
-            <p className="text-zinc-400">{status.note}</p>
+            <p className="text-muted">{status.note}</p>
           )}
         </div>
       )}
