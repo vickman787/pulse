@@ -5,7 +5,14 @@ import Link from "next/link";
 import { fetchAllMarkets, type MarketView } from "@/lib/pm-amm/client";
 import { BUILDER_PUBKEY, POLL_MS } from "@/lib/pm-amm/constants";
 import MarketCard from "@/components/MarketCard";
+import FaucetCard from "@/components/FaucetCard";
 import SpotPrices from "@/components/SpotPrices";
+import UpOrDownCard from "@/components/UpOrDownCard";
+
+// A 5-minute market is an "ASSET above $STRIKE in 5 min?" market created
+// with a 300s duration; the name is the identifier (the chain has no
+// duration field on the view, and the strike is the live price at creation).
+const isFiveMin = (m: MarketView) => /in 5 min\?/i.test(m.name);
 
 export default function HomePage() {
   const [markets, setMarkets] = useState<MarketView[] | null>(null);
@@ -15,6 +22,9 @@ export default function HomePage() {
   // re-rendering all of it every 20s is what makes the page feel like it
   // hangs on a phone. "Show more" loads the next 60.
   const [visibleLive, setVisibleLive] = useState(60);
+  // The single Resolved section shows the first 20 ended markets;
+  // "Show more" loads 20 more at a time.
+  const [visibleResolved, setVisibleResolved] = useState(20);
   // First load has nothing to show, so a transient fetch failure must not
   // leave a red screen until the next 20s poll: retry after 3s, up to 4 times.
   const marketsRef = useRef<MarketView[] | null>(null);
@@ -61,14 +71,25 @@ export default function HomePage() {
   const closed = markets?.filter((m) => m.resolved || m.expired) ?? [];
   // Pulse's own seeded markets, pinned at the top: among ~1,700 live devnet
   // markets they are invisible in the general list (buried by sort order,
-  // the phone check found only 1 of 8 in the first 120 cards). The resolved
-  // demos stay visible too, as proof the keeper resolves and pays out.
-  const pulseLive = live.filter((m) => m.authority === BUILDER_PUBKEY);
-  const pulseClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY);
+  // the phone check found only 1 of 8 in the first 120 cards). The ended
+  // ones lead the single Resolved section below, as proof the keeper
+  // resolves and pays out.
+  const pulseLive = live.filter((m) => m.authority === BUILDER_PUBKEY && !isFiveMin(m));
+  const pulseClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY && !isFiveMin(m));
+  // The 5-minute markets get their own section with the Up or Down cards;
+  // they are excluded from the Pulse markets list above so they do not show twice.
+  const fiveMinLive = live.filter((m) => m.authority === BUILDER_PUBKEY && isFiveMin(m));
+  const fiveMinClosed = closed.filter((m) => m.authority === BUILDER_PUBKEY && isFiveMin(m));
   const otherLive = live.filter((m) => m.authority !== BUILDER_PUBKEY);
-  // The general "Ended & resolved" list excludes Pulse's own markets, they
-  // already have their own Resolved group above; no duplicates.
+  // Ended markets that are not Pulse's own: they join the single Resolved
+  // section below, after Pulse's own ended markets.
   const otherClosed = closed.filter((m) => m.authority !== BUILDER_PUBKEY);
+  // One Resolved section for every ended market: Pulse's own first (the
+  // demos and the 5-minute batches are the keeper proof), then the rest.
+  // The three groups are disjoint by construction (authority + isFiveMin),
+  // so no market appears twice. All render as MarketCard rows, one
+  // consistent style and badge.
+  const resolvedAll = [...pulseClosed, ...fiveMinClosed, ...otherClosed];
 
   return (
     <div>
@@ -108,6 +129,13 @@ export default function HomePage() {
       {/* Slim spot-price ticker: one quiet line, no panel. Renders nothing
           while loading or on failure, never fake numbers. */}
       <SpotPrices />
+
+      {/* Mini faucet: 12 mUSDC + 0.05 SOL per wallet per day from the builder
+          reserve, while the pm-AMM faucet is capped. One tap from the
+          homepage, above the market sections. */}
+      <div className="mt-5">
+        <FaucetCard />
+      </div>
 
       {error && markets === null && (
         <div
@@ -151,7 +179,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {(pulseLive.length > 0 || pulseClosed.length > 0) && (
+      {pulseLive.length > 0 && (
         <section aria-label="Pulse markets" id="pulse-markets" className="mt-2 scroll-mt-20">
           <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
             <h2 className="text-sm font-bold text-ink">
@@ -167,21 +195,25 @@ export default function HomePage() {
               <MarketCard key={m.pda} market={m} />
             ))}
           </div>
-          {pulseClosed.length > 0 && (
-            <>
-              <p className="mt-5 border-b border-line pb-2 text-sm font-bold text-ink">
-                Resolved{" "}
-                <span className="font-mono font-semibold tabular-nums text-muted">
-                  {pulseClosed.length}
-                </span>
-              </p>
-              <div>
-                {pulseClosed.map((m) => (
-                  <MarketCard key={m.pda} market={m} />
-                ))}
-              </div>
-            </>
-          )}
+        </section>
+      )}
+
+      {fiveMinLive.length > 0 && (
+        <section aria-label="5 minute markets" id="five-minute-markets" className="mt-6 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+            <h2 className="text-sm font-bold text-ink">
+              5 Minute Markets{" "}
+              <span className="font-mono font-semibold tabular-nums text-muted">
+                {fiveMinLive.length} live
+              </span>
+            </h2>
+            <span className="text-xs text-muted">up or down, 5 minutes, Pyth-resolved</span>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fiveMinLive.map((m) => (
+              <UpOrDownCard key={m.pda} market={m} />
+            ))}
+          </div>
         </section>
       )}
 
@@ -216,21 +248,29 @@ export default function HomePage() {
         </section>
       )}
 
-      {otherClosed.length > 0 && (
-        <section aria-label="Ended and resolved markets" className="mt-6">
+      {resolvedAll.length > 0 && (
+        <section aria-label="Resolved markets" className="mt-6">
           <div className="border-b border-line pb-2">
             <h2 className="text-sm font-bold text-ink">
-              Ended &amp; resolved{" "}
+              Resolved{" "}
               <span className="font-mono font-semibold tabular-nums text-muted">
-                {otherClosed.length.toLocaleString()}
+                {resolvedAll.length.toLocaleString()}
               </span>
             </h2>
           </div>
           <div>
-            {otherClosed.slice(0, 20).map((m) => (
+            {resolvedAll.slice(0, visibleResolved).map((m) => (
               <MarketCard key={m.pda} market={m} />
             ))}
           </div>
+          {visibleResolved < resolvedAll.length && (
+            <button
+              onClick={() => setVisibleResolved((v) => v + 20)}
+              className="mt-4 min-h-11 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm font-bold text-body transition-colors duration-150 hover:border-zinc-500 hover:text-ink active:bg-surface-raised"
+            >
+              Show more ({resolvedAll.length - visibleResolved} more resolved markets)
+            </button>
+          )}
         </section>
       )}
     </div>

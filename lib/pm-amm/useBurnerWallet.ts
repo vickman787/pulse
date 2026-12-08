@@ -47,27 +47,56 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string } = {}
     [connection, keypair],
   );
 
+  // Settle a funding attempt: "ready" unless the faucet refused AND the
+  // wallet is still empty. A wallet that already holds funds is usable even
+  // when the faucet refuses a top-up.
+  const settleFunding = useCallback((balances: Balances, fund: { funded: boolean; reason?: string } | null) => {
+    setBalances(balances);
+    const empty = balances.sol === 0 || balances.usdc === 0;
+    if (fund && !fund.funded && empty) {
+      setError(fund.reason ?? "funding failed");
+      setStatus("error");
+    } else {
+      setError(null);
+      setStatus("ready");
+    }
+  }, []);
+
   // Fund on first load (and whenever the wallet changes), if it is low.
   useEffect(() => {
     if (!keypair) return;
     let cancelled = false;
     setStatus("funding");
-    ensureFunded(connection, keypair.publicKey).then(({ balances, fund }) => {
-      if (cancelled) return;
-      setBalances(balances);
-      const empty = balances.sol === 0 || balances.usdc === 0;
-      if (fund && !fund.funded && empty) {
-        setError(fund.reason);
+    ensureFunded(connection, keypair.publicKey)
+      .then(({ balances, fund }) => {
+        if (!cancelled) settleFunding(balances, fund);
+      })
+      .catch((e) => {
+        // RPC failure (e.g. the devnet RPC throttles the balance read): do
+        // not leave the wallet stuck on "funding" forever. Surface it as an
+        // error the UI can show, with a retry.
+        if (cancelled) return;
+        setError(e instanceof Error ? e.message : String(e));
         setStatus("error");
-      } else {
-        setError(null);
-        setStatus("ready");
-      }
-    });
+      });
     return () => {
       cancelled = true;
     };
-  }, [connection, keypair]);
+  }, [connection, keypair, settleFunding]);
+
+  /** Try funding again (e.g. after the faucet refused): re-runs ensureFunded. */
+  const retryFunding = useCallback(async () => {
+    if (!keypair) return;
+    setStatus("funding");
+    setError(null);
+    try {
+      const { balances, fund } = await ensureFunded(connection, keypair.publicKey);
+      settleFunding(balances, fund);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setStatus("error");
+    }
+  }, [connection, keypair, settleFunding]);
 
   /** Re-read balances (call after a trade). */
   const refresh = useCallback(async () => {
@@ -87,6 +116,8 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string } = {}
     status,
     error,
     refresh,
+    /** Try funding again after a refusal (re-runs ensureFunded). */
+    retryFunding,
     /** Base58 secret, e.g. for a "copy my wallet" button. */
     exportKey: () => exportBurner(storageKey),
     /** Switch to an exported wallet (e.g. the same user on another device). */

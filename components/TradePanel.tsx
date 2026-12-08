@@ -10,6 +10,7 @@ import {
   claimWinnings,
   fetchPosition,
   sellOutcome,
+  signatureFromError,
   solscanTx,
   type MarketView,
   type Position,
@@ -96,7 +97,11 @@ export default function TradePanel({
       await Promise.all([refresh(), loadPosition()]);
       onTraded();
     } catch (e) {
-      setMessage({ kind: "err", text: e instanceof Error ? e.message : String(e) });
+      setMessage({
+        kind: "err",
+        text: e instanceof Error ? e.message : String(e),
+        sig: signatureFromError(e) ?? undefined,
+      });
     } finally {
       setBusy(false);
     }
@@ -112,7 +117,11 @@ export default function TradePanel({
       await Promise.all([refresh(), loadPosition()]);
       onTraded();
     } catch (e) {
-      setMessage({ kind: "err", text: e instanceof Error ? e.message : String(e) });
+      setMessage({
+        kind: "err",
+        text: e instanceof Error ? e.message : String(e),
+        sig: signatureFromError(e) ?? undefined,
+      });
     } finally {
       setBusy(false);
     }

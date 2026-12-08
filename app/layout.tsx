@@ -49,6 +49,30 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Markets
               </Link>
               <Link
+                href="/create"
+                className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
+              >
+                Create
+              </Link>
+              <Link
+                href="/activity"
+                className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
+              >
+                Activity
+              </Link>
+              <Link
+                href="/faucet"
+                className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
+              >
+                Faucet
+              </Link>
+              <Link
+                href="/traction"
+                className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
+              >
+                Traction
+              </Link>
+              <Link
                 href="/how-it-works"
                 className="rounded-lg px-3 py-2 text-body transition-colors duration-150 hover:bg-surface hover:text-ink"
               >
@@ -73,6 +97,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="font-bold text-body">Pulse</span> · prediction markets on pm-AMM ·{" "}
               <span className="font-semibold text-body">Solana devnet only</span> · play money (mUSDC), no real value
             </p>
+            <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold" aria-label="Footer">
+              <Link href="/" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Markets
+              </Link>
+              <Link href="/create" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Create
+              </Link>
+              <Link href="/activity" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Activity
+              </Link>
+              <Link href="/faucet" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Faucet
+              </Link>
+              <Link href="/traction" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                Traction
+              </Link>
+              <Link href="/how-it-works" className="rounded px-1 py-1 text-body transition-colors duration-150 hover:text-ink">
+                How it works
+              </Link>
+            </nav>
             <a
               href="https://solscan.io/account/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet"
               target="_blank"
