@@ -6,22 +6,31 @@
  *    fetchAllMarkets() — this includes browser-created markets, which are
  *    NOT in the manifest.
  *  - positions: for each manifest market in data/markets.json, the wallet's
- *    YES / NO token balances via fetchPosition(); only markets where the
- *    wallet holds yes > 0 or no > 0 are returned, joined with the
- *    MarketView for that PDA (name, price, clock, resolution, pool), with
- *    the manifest name as fallback when the view is missing.
+ *    YES / NO token balances; only markets where the wallet holds yes > 0
+ *    or no > 0 are returned, joined with the MarketView for that PDA
+ *    (name, price, clock, resolution, pool), with the manifest name as
+ *    fallback when the view is missing.
  *
- * RPC discipline follows the activity route: position reads run in small
- * batches (4 at a time, 150ms pause), the whole scan aborts with an honest
- * 502 past a 45s deadline instead of ever hitting the platform timeout.
- * The result is cached in memory for 20s per wallet and concurrent
- * requests for the same wallet share one in-flight scan.
+ * RPC discipline follows the activity route: the position reads run
+ * through the same Helius-first transport (the configured endpoint first,
+ * with the site Origin the Helius allowlist expects, public RPC second).
+ * The public RPC 429s under parallel load from Vercel's shared egress
+ * IPs, and the plain public-first transport falls back to a Helius call
+ * with no Origin, which 403s — from the preview deployment that silently
+ * dropped a real position (the demo burner's resolved 5-min BTC market)
+ * and 502d whole scans. Position reads run in small batches (4 at a time,
+ * 150ms pause) with one retry after a 1s pause; the whole scan aborts
+ * with an honest 502 past a 45s deadline instead of ever hitting the
+ * platform timeout. The result is cached in memory for 20s per wallet
+ * and concurrent requests for the same wallet share one in-flight scan.
  */
 import { promises as fs } from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
-import { PublicKey } from "@solana/web3.js";
-import { fetchAllMarkets, fetchPosition, type MarketView } from "@/lib/pm-amm/client";
+import { Connection, PublicKey } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { fetchAllMarkets, getReadOnlyClient, type MarketView } from "@/lib/pm-amm/client";
+import { PUBLIC_RPC_URL, RPC_URL } from "@/lib/pm-amm/constants";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -69,6 +78,55 @@ interface CachedProfile {
 const cache = new Map<string, CachedProfile>();
 const inflight = new Map<string, Promise<ProfileResponse>>();
 
+/**
+ * The profile scan's own transport, copied from the activity route: the
+ * scan is exactly the heavy per-method call pattern the public devnet RPC
+ * throttles from Vercel's shared egress IPs, so this route tries the
+ * configured endpoint (Helius, the user's own key, 10M credits/mo) FIRST,
+ * not the public RPC. Helius is domain-locked to pulse.verdiktlabs.site
+ * and server-side calls used to 403 because they carried no Origin, so
+ * the Helius attempt carries the site Origin the allowlist expects. If
+ * Helius answers with an error or throws, the public RPC is the fallback.
+ */
+const SITE_ORIGIN = "https://pulse.verdiktlabs.site";
+const PROFILE_FETCH_TIMEOUT_MS = 15_000;
+
+async function profileFetch(
+  input: string | URL | Request,
+  init?: RequestInit,
+): Promise<Response> {
+  const tryFetch = async (url: string, useOrigin: boolean): Promise<Response> => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), PROFILE_FETCH_TIMEOUT_MS);
+    try {
+      const headers = new Headers(init?.headers);
+      if (useOrigin) headers.set("Origin", SITE_ORIGIN);
+      return await fetch(url, { ...init, headers, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  if (RPC_URL !== PUBLIC_RPC_URL) {
+    try {
+      const res = await tryFetch(RPC_URL, true);
+      if (res.ok) return res;
+    } catch {
+      // Helius unreachable or timed out, fall through to the public RPC.
+    }
+  }
+  return tryFetch(PUBLIC_RPC_URL, false);
+}
+
+let profileConnection: Connection | null = null;
+function getProfileConnection(): Connection {
+  if (!profileConnection)
+    profileConnection = new Connection(RPC_URL, {
+      commitment: "confirmed",
+      fetch: profileFetch,
+    });
+  return profileConnection;
+}
+
 async function loadManifest(): Promise<ManifestEntry[]> {
   try {
     const file = path.join(process.cwd(), "data", "markets.json");
@@ -96,6 +154,37 @@ async function mapBatched<T, R>(
   return out;
 }
 
+/**
+ * One wallet's YES / NO balances on one market, read through the
+ * Helius-first connection. Claimable is computed from the MarketView
+ * (1 mUSDC per winning token once resolved), the same rule
+ * fetchPosition() applies — the view is already in hand from
+ * fetchAllMarkets(), so no second market fetch is needed per position.
+ */
+async function readPosition(
+  connection: Connection,
+  pda: PublicKey,
+  owner: PublicKey,
+  view: MarketView | undefined,
+): Promise<{ yes: number; no: number; claimableUsdc: number }> {
+  const client = getReadOnlyClient();
+  const yesAta = getAssociatedTokenAddressSync(client.yesMint(pda), owner);
+  const noAta = getAssociatedTokenAddressSync(client.noMint(pda), owner);
+  const parsed = await connection.getMultipleParsedAccounts([yesAta, noAta]);
+  const read = (entry: (typeof parsed.value)[number]): number => {
+    const data = entry?.data;
+    if (data && typeof data === "object" && "parsed" in data) {
+      return Number(data.parsed.info.tokenAmount.uiAmount ?? 0);
+    }
+    return 0;
+  };
+  const yes = read(parsed.value[0]);
+  const no = read(parsed.value[1]);
+  const claimableUsdc =
+    view?.resolved && view.winner === "yes" ? yes : view?.resolved && view.winner === "no" ? no : 0;
+  return { yes, no, claimableUsdc };
+}
+
 async function scan(wallet: string): Promise<ProfileResponse> {
   const deadline = Date.now() + SCAN_DEADLINE_MS;
   const checkDeadline = () => {
@@ -109,28 +198,27 @@ async function scan(wallet: string): Promise<ProfileResponse> {
   checkDeadline();
   const viewByPda = new Map(views.map((v) => [v.pda, v]));
   const created = views.filter((v) => v.authority === wallet);
+  const connection = getProfileConnection();
 
   // Positions on manifest markets only (38 reads, batched). A single
   // throttled market must not kill the whole profile: a failed position
-  // read is retried once after a pause (from Vercel the public RPC 429s
-  // under load and the Helius fallback 403s without an Origin, so a
-  // first-attempt failure is common late in the scan), and only a second
-  // failure logs and contributes nothing.
+  // read is retried once after a pause, and only a second failure logs
+  // and contributes nothing.
   const nowSecs = Math.floor(Date.now() / 1000);
   const rawPositions = await mapBatched(manifest, CONCURRENCY, PAUSE_MS, async (entry) => {
     checkDeadline();
     try {
       const pda = new PublicKey(entry.pda);
+      const view = viewByPda.get(entry.pda);
       let pos;
       try {
-        pos = await fetchPosition(pda, owner);
+        pos = await readPosition(connection, pda, owner, view);
       } catch {
         await sleep(1000);
         checkDeadline();
-        pos = await fetchPosition(pda, owner);
+        pos = await readPosition(connection, pda, owner, view);
       }
       if (pos.yes <= 0 && pos.no <= 0) return null;
-      const view = viewByPda.get(entry.pda);
       const endTs = view?.endTs ?? entry.endTs ?? nowSecs;
       const position: ProfilePosition = {
         pda: entry.pda,
@@ -149,7 +237,7 @@ async function scan(wallet: string): Promise<ProfileResponse> {
       return position;
     } catch (e) {
       console.warn(
-        `[profile] fetchPosition failed for ${entry.pda}: ${e instanceof Error ? e.message : String(e)}`,
+        `[profile] position read failed for ${entry.pda}: ${e instanceof Error ? e.message : String(e)}`,
       );
       return null;
     }
