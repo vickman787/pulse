@@ -7,9 +7,11 @@
  * Positions cover manifest markets only (the route reads each manifest
  * market's YES / NO balances for this wallet); created covers every market
  * on devnet whose authority is this wallet, including browser-created ones
- * that are not in the manifest. Nothing is shown until the wallet is
- * ready, and a wallet with no positions or markets gets an honest empty
- * state, never a fake row.
+ * that are not in the manifest. The profile renders as soon as the wallet
+ * address exists, even when funding failed (the error stays as a banner on
+ * top and the balances simply show what is on-chain, 0 if unfunded); only
+ * a wallet with no address at all shows "Waiting for wallet…". A wallet
+ * with no positions or markets gets an honest empty state, never a fake row.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -50,7 +52,10 @@ export default function ProfilePage() {
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string; sig?: string } | null>(null);
   const loadingRef = useRef(false);
 
-  const walletReady = status === "ready" && !!client && !!publicKey;
+  // The address exists as soon as the burner keypair is created, before
+  // funding, so hasWallet is true even when the faucet refused and the
+  // status is "error". Only the funding state gates the trade actions.
+  const hasWallet = !!publicKey && !!client;
   const walletAddr = publicKey?.toBase58() ?? null;
 
   const load = useCallback(async () => {
@@ -76,8 +81,8 @@ export default function ProfilePage() {
     setData(null);
     setErrorMsg(null);
     setMessage(null);
-    if (walletReady) void load();
-  }, [walletAddr, walletReady, load]);
+    if (hasWallet) void load();
+  }, [walletAddr, hasWallet, load]);
 
   const doClaim = async (pda: string) => {
     if (!client) return;
@@ -106,14 +111,15 @@ export default function ProfilePage() {
         real on-chain data for the wallet signing below.
       </p>
 
-      {/* Wallet not ready: nothing else renders yet, no fake empty profile. */}
+      {/* Funding failed, but the wallet address exists, so the banner stays
+          on top and the full profile renders below it. */}
       {status === "error" && error && (
         <div role="alert" className="mt-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200 shadow-card sm:p-5">
           <p className="font-bold">Your wallet could not be funded.</p>
           <p className="mt-1 leading-relaxed">{error}</p>
           <p className="mt-1 leading-relaxed text-red-300/80">
-            Your profile needs a wallet first. Try funding again, or connect a
-            funded wallet (Phantom / Solflare) instead.
+            This wallet could not be funded, so it holds no play money yet.
+            Your profile below shows what is on-chain for it.
           </p>
           <button
             onClick={() => void retryFunding()}
@@ -130,13 +136,13 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {status !== "error" && !walletReady && (
+      {status !== "error" && !hasWallet && (
         <p className="mt-6 rounded-2xl border border-line bg-surface p-5 text-sm text-body shadow-card">
           Waiting for wallet…
         </p>
       )}
 
-      {walletReady && publicKey && (
+      {hasWallet && (
         <>
           {/* Wallet card */}
           <div className="mt-6 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5">
