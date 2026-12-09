@@ -112,13 +112,23 @@ async function scan(wallet: string): Promise<ProfileResponse> {
 
   // Positions on manifest markets only (38 reads, batched). A single
   // throttled market must not kill the whole profile: a failed position
-  // read logs and contributes nothing, the scan continues with the rest.
+  // read is retried once after a pause (from Vercel the public RPC 429s
+  // under load and the Helius fallback 403s without an Origin, so a
+  // first-attempt failure is common late in the scan), and only a second
+  // failure logs and contributes nothing.
   const nowSecs = Math.floor(Date.now() / 1000);
   const rawPositions = await mapBatched(manifest, CONCURRENCY, PAUSE_MS, async (entry) => {
     checkDeadline();
     try {
       const pda = new PublicKey(entry.pda);
-      const pos = await fetchPosition(pda, owner);
+      let pos;
+      try {
+        pos = await fetchPosition(pda, owner);
+      } catch {
+        await sleep(1000);
+        checkDeadline();
+        pos = await fetchPosition(pda, owner);
+      }
       if (pos.yes <= 0 && pos.no <= 0) return null;
       const view = viewByPda.get(entry.pda);
       const endTs = view?.endTs ?? entry.endTs ?? nowSecs;
